@@ -1,0 +1,85 @@
+---
+import type { MarkdownHeading } from 'astro';
+interface Props {
+  headings: MarkdownHeading[];
+}
+const { headings } = Astro.props;
+---
+
+<nav class="toc" aria-label="On this page" data-toc>
+  <p class="title">On this page</p>
+  <ul>
+    {
+      headings.map((h) => (
+        <li class={`d${h.depth}`}>
+          <a href={`#${h.slug}`} data-toc-link={h.slug}>
+            {h.text}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  .toc {
+    font-size: var(--t-sm);
+  }
+  .title {
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 2px solid var(--line);
+  }
+  li a {
+    display: block;
+    padding: 0.3rem 0 0.3rem 0.9rem;
+    margin-left: -2px;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+    line-height: 1.35;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  li.d3 a {
+    padding-left: 1.7rem;
+    font-size: var(--t-xs);
+  }
+  li a:hover {
+    color: var(--ink);
+  }
+  li a.active {
+    color: var(--green);
+    border-left-color: var(--green);
+    font-weight: 500;
+  }
+</style>
+
+<script>
+  // Highlight the section currently being read
+  const links = new Map<string, HTMLAnchorElement>();
+  document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]').forEach((a) => links.set(a.dataset.tocLink!, a));
+  if (links.size) {
+    const headings = [...links.keys()]
+      .map((id) => document.getElementById(id))
+      .filter((h): h is HTMLElement => !!h);
+    let active: HTMLAnchorElement | undefined;
+    const update = () => {
+      const y = window.scrollY + window.innerHeight * 0.25;
+      let current = headings[0];
+      for (const h of headings) if (h.offsetTop <= y) current = h;
+      const link = current ? links.get(current.id) : undefined;
+      if (link !== active) {
+        active?.classList.remove('active');
+        link?.classList.add('active');
+        active = link;
+      }
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+  }
+</script>

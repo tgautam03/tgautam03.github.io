@@ -1,0 +1,84 @@
+---
+import type { Post } from '../lib/posts';
+import { postUrl, readingTime } from '../lib/posts';
+interface Props {
+  posts: Post[];
+}
+const { posts } = Astro.props;
+---
+
+{
+  posts.length > 0 && (
+    <section class="read-next wrap" aria-labelledby="read-next-h">
+      <h2 id="read-next-h">Read next</h2>
+      <ul>
+        {posts.map((p, i) => (
+          <li data-reveal style={`--reveal-delay:${i * 80}ms`}>
+            <a href={postUrl(p)}>
+              <span class="t">{p.data.title}</span>
+              <span class="e">{p.data.excerpt}</span>
+              <span class="m">{readingTime(p.body)} min read</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+<style>
+  .read-next {
+    margin-top: 6rem;
+  }
+  h2 {
+    font-size: var(--t-2xl);
+    margin-bottom: 1.5rem;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  a {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.4rem 1.4rem 1.25rem;
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    text-decoration: none;
+    transition: border-color 0.2s ease, transform 0.3s var(--ease-out);
+  }
+  a:hover {
+    border-color: var(--green);
+    transform: translateY(-3px);
+  }
+  .t {
+    color: var(--ink);
+    font-weight: 600;
+    font-size: var(--t-md);
+    line-height: 1.3;
+  }
+  .e {
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-family: var(--font-serif);
+    font-size: var(--t-sm);
+    line-height: 1.5;
+    flex: 1;
+  }
+  .m {
+    margin-top: 1rem;
+    font-size: var(--t-xs);
+    color: var(--muted);
+  }
+  @media (max-width: 52rem) {
+    ul {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

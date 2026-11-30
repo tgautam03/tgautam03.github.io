@@ -1,0 +1,192 @@
+---
+/**
+ * A series of standalone posts (read in any order): shown as an open list.
+ * The whole card opens the topic page: the title link is stretched over the card, and the
+ * post links sit above it.
+ */
+import type { Post, Series } from '../lib/posts';
+import { postUrl } from '../lib/posts';
+
+interface Props {
+  series: Series;
+  posts: Post[];
+  limit?: number;
+}
+const { series, posts, limit = 6 } = Astro.props;
+const shown = posts.slice(0, limit);
+const topics = [...new Set(posts.flatMap((p) => p.data.tags))].slice(0, 6);
+---
+
+<article class="collection" data-reveal>
+  <div class="intro">
+    <p class="kicker">Read in any order</p>
+    <h3><a href={`/topics/${series.id}/`}>{series.data.title}</a></h3>
+    <p class="tagline">{series.data.tagline}</p>
+    {
+      topics.length > 0 && (
+        <p class="topics">
+          {topics.map((t) => (
+            <span class="tag">{t}</span>
+          ))}
+        </p>
+      )
+    }
+  </div>
+  <ul class="list">
+    {
+      shown.map((p) => (
+        <li>
+          <a href={postUrl(p)}>
+            <span class="title">{p.data.title}</span>
+            <span class="excerpt">{p.data.excerpt}</span>
+          </a>
+        </li>
+      ))
+    }
+    {
+      posts.length > limit && (
+        <li class="more">
+          <a href={`/topics/${series.id}/`}>See all {posts.length} posts</a>
+        </li>
+      )
+    }
+  </ul>
+</article>
+
+<style>
+  .collection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 2.5rem;
+    padding: clamp(1.75rem, 4vw, 3rem);
+    border-radius: var(--radius-l);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    position: relative;
+  }
+  /* keeps the scroll-in reveal (opacity, transform) and adds the hover lift */
+  .collection,
+  :global(.js) .collection[data-reveal] {
+    transition:
+      opacity 0.7s var(--ease-out),
+      transform 0.7s var(--ease-out),
+      translate 0.35s var(--ease-out),
+      box-shadow 0.35s ease,
+      border-color 0.25s ease;
+  }
+  /* the title's link covers the whole card */
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+  }
+  .list a {
+    position: relative;
+    z-index: 2;
+  }
+  .collection:has(h3 a:hover) {
+    translate: 0 -3px;
+    border-color: var(--g-300);
+    box-shadow: 0 18px 40px -24px rgb(0 40 25 / 35%);
+  }
+  :global(:root[data-theme='dark']) .collection:has(h3 a:hover) {
+    border-color: var(--g-700);
+    box-shadow: 0 18px 40px -24px rgb(0 0 0 / 70%);
+  }
+  .collection:has(h3 a:focus-visible) {
+    outline: 2px solid var(--bright);
+    outline-offset: 3px;
+  }
+  h3 a:focus-visible {
+    outline: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .collection,
+    :global(.js) .collection[data-reveal] {
+      transition: none;
+    }
+    .collection:has(h3 a:hover) {
+      translate: none;
+    }
+  }
+  .kicker {
+    font-size: var(--t-sm);
+    color: var(--muted);
+  }
+  h3 {
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    font-stretch: 85%;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    margin-top: 0.35rem;
+  }
+  h3 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .collection:has(h3 a:hover) h3 a {
+    color: var(--green);
+  }
+  h3 a {
+    transition: color 0.2s ease;
+  }
+  .tagline {
+    font-family: var(--font-serif);
+    font-size: var(--t-md);
+    line-height: 1.6;
+    margin-top: 0.9rem;
+    color: var(--muted);
+    max-width: 30rem;
+  }
+  .topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1.25rem;
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .list li {
+    border-bottom: 1px solid var(--line);
+  }
+  .list a {
+    display: block;
+    padding: 0.85rem 0.25rem;
+    text-decoration: none;
+    transition: padding 0.25s var(--ease-out);
+  }
+  .list a:hover {
+    padding-left: 0.75rem;
+  }
+  .title {
+    display: block;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .list a:hover .title {
+    color: var(--green);
+  }
+  .excerpt {
+    display: block;
+    color: var(--muted);
+    font-size: var(--t-sm);
+    margin-top: 0.15rem;
+  }
+  .more a {
+    font-weight: 500;
+    font-size: var(--t-sm);
+    color: var(--green);
+  }
+  @media (max-width: 52rem) {
+    .collection {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+  }
+</style>

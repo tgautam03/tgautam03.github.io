@@ -1,0 +1,131 @@
+---
+import Logo from './Logo.astro';
+import ThemeToggle from './ThemeToggle.astro';
+
+const path = Astro.url.pathname;
+const links = [
+  { href: '/', label: 'Writing', active: path === '/' || /^\/\d{4}\//.test(path) || path.startsWith('/tags/') },
+  { href: '/topics/', label: 'Topics', active: path.startsWith('/topics') },
+  { href: '/about/', label: 'About', active: path.startsWith('/about') },
+];
+---
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="Tushar Gautam, home">
+      <Logo size={30} />
+      <span>Tushar Gautam</span>
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        {
+          links.map((l) => (
+            <li>
+              <a href={l.href} aria-current={l.active ? 'page' : undefined}>
+                {l.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <a class="icon-link" href="/feed.xml" aria-label="RSS feed">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1.2" fill="currentColor"></circle>
+        </svg>
+      </a>
+      <ThemeToggle />
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.25s ease, background-color 0.3s ease;
+    view-transition-name: site-header;
+  }
+  :global(html.scrolled) .site-header {
+    border-bottom-color: var(--line);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 4.25rem;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: var(--t-base);
+    letter-spacing: -0.01em;
+  }
+  .brand :global(svg) {
+    transition: transform 0.6s var(--ease-out);
+  }
+  .brand:hover :global(svg) {
+    transform: rotate(-12deg);
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  ul {
+    display: flex;
+    gap: 0.15rem;
+    list-style: none;
+    margin: 0 0.4rem 0 0;
+    padding: 0;
+  }
+  ul a {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border-radius: 999px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: var(--t-sm);
+    font-weight: 500;
+  }
+  ul a:hover {
+    color: var(--ink);
+    background: var(--surface-2);
+  }
+  ul a[aria-current='page'] {
+    color: var(--green);
+    background: var(--soft);
+  }
+  .icon-link {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .icon-link:hover {
+    color: var(--green);
+    background: var(--surface-2);
+  }
+  @media (max-width: 34rem) {
+    .brand span {
+      display: none;
+    }
+    ul a {
+      padding-inline: 0.6rem;
+    }
+    .icon-link {
+      display: none;
+    }
+  }
+</style>

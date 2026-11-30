@@ -1,0 +1,182 @@
+---
+/**
+ * The site mark: a wavefront spreading through a triangular lattice from one corner node.
+ *
+ * - The big node in the bottom-left corner is the source.
+ * - The bold line is the wavefront, four hops out: it runs along the top and then down to the right.
+ * - Inside the front, the lattice the wave has already crossed is drawn lightly.
+ * - Large sizes (56px and up) also show the faint lattice the wave hasn't reached yet.
+ *   Smaller sizes leave it out, crop to the covered area and tint it, so the mark stays readable.
+ * - Hovering a link that holds the mark replays the wave: nodes pulse outward from the source.
+ *
+ * public/favicon.svg, favicon.ico and apple-touch-icon.png are the small version of the same mark.
+ */
+interface Props {
+  size?: number;
+  class?: string;
+}
+const { size = 32, class: className } = Astro.props;
+const full = size >= 56;
+
+const FRONT = 4; // hops from the source to the wavefront
+const H = Math.sqrt(3) / 2;
+type Pt = [number, number];
+
+// Triangular lattice: rows going up from the source, every other row shifted half a step.
+const rows = full ? FRONT + 3 : FRONT + 1;
+const pts: Pt[] = [];
+for (let r = 0; r <= rows; r++) {
+  for (let q = -1; q <= rows + 1; q++) {
+    const x = q + (r % 2) / 2;
+    if (x >= -0.01) pts.push([x, -r * H]);
+  }
+}
+const near = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.05;
+const nb = pts.map((p, i) => pts.flatMap((q, j) => (j !== i && near(p, q) ? [j] : [])));
+
+// hops from the source (the node at the origin)
+const src = pts.findIndex(([x, y]) => Math.abs(x) < 0.01 && Math.abs(y) < 0.01);
+const hops = new Array<number>(pts.length).fill(Infinity);
+hops[src] = 0;
+for (let frontier = [src]; frontier.length; ) {
+  const next: number[] = [];
+  for (const i of frontier)
+    for (const j of nb[i])
+      if (hops[j] === Infinity) {
+        hops[j] = hops[i] + 1;
+        next.push(j);
+      }
+  frontier = next;
+}
+
+// which nodes to draw
+const keep = pts
+  .map((p, i) => i)
+  .filter((i) =>
+    full ? pts[i][0] <= FRONT + 1.26 && pts[i][1] >= -(FRONT + 1) * H - 0.01 : hops[i] <= FRONT,
+  );
+const kept = new Set(keep);
+
+// scale into a 64-unit box, centred
+const pad = full ? 6.5 : 6.8;
+const xs = keep.map((i) => pts[i][0]);
+const ys = keep.map((i) => pts[i][1]);
+const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+const s = (64 - 2 * pad) / Math.max(x1 - x0, y1 - y0);
+const ox = (64 - (x1 - x0) * s) / 2 - x0 * s;
+const oy = (64 - (y1 - y0) * s) / 2 - y0 * s;
+const at = (i: number) => [+(pts[i][0] * s + ox).toFixed(2), +(pts[i][1] * s + oy).toFixed(2)] as const;
+
+const W = full
+  ? { ue: 1.1, un: 1.7, ie: 1.5, in: 2.3, fe: 3.0, fn: 3.5, src: 5.4 }
+  : { ue: 0, un: 0, ie: 1.8, in: 0, fe: 4.6, fn: 4.1, src: 6.6 };
+
+const edges = keep.flatMap((i) => nb[i].filter((j) => j > i && kept.has(j)).map((j) => [i, j] as const));
+const beyond = edges.filter(([i, j]) => hops[i] > FRONT || hops[j] > FRONT);
+const inside = edges.filter(([i, j]) => hops[i] <= FRONT && hops[j] <= FRONT && !(hops[i] === FRONT && hops[j] === FRONT));
+const front = keep.filter((i) => hops[i] === FRONT).sort((a, b) => pts[a][0] - pts[b][0] || pts[a][1] - pts[b][1]);
+const innerNodes = keep.filter((i) => hops[i] > 0 && hops[i] < FRONT);
+const outerNodes = keep.filter((i) => hops[i] > FRONT);
+// the area the wave has covered: up the left edge from the source, then along the front
+const leftEdge = keep.filter((i) => hops[i] <= FRONT && pts[i][0] < 0.01 && i !== src).sort((a, b) => pts[b][1] - pts[a][1]);
+const tint = [src, ...leftEdge, ...front].map((i) => at(i).join(',')).join(' ');
+const k = (i: number, j?: number) => `--k:${j === undefined ? hops[i] : Math.max(hops[i], hops[j])}`;
+---
+
+<svg
+  class:list={['tg-logo', className]}
+  width={size}
+  height={size}
+  viewBox="0 0 64 64"
+  role="img"
+  aria-label="Tushar Gautam"
+>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    {!full && <polygon class="tint" points={tint} />}
+    {beyond.map(([i, j]) => <line class="ue" x1={at(i)[0]} y1={at(i)[1]} x2={at(j)[0]} y2={at(j)[1]} stroke-width={W.ue} style={k(i, j)} />)}
+    {outerNodes.map((i) => <circle class="un n" cx={at(i)[0]} cy={at(i)[1]} r={W.un} style={k(i)} />)}
+    {inside.map(([i, j]) => <line class="ie" x1={at(i)[0]} y1={at(i)[1]} x2={at(j)[0]} y2={at(j)[1]} stroke-width={W.ie} style={k(i, j)} />)}
+    {full && innerNodes.map((i) => <circle class="in n" cx={at(i)[0]} cy={at(i)[1]} r={W.in} style={k(i)} />)}
+    <polyline class="fe" points={front.map((i) => at(i).join(',')).join(' ')} fill="none" stroke-width={W.fe} style={`--k:${FRONT}`} />
+    {front.map((i) => <circle class="fn n" cx={at(i)[0]} cy={at(i)[1]} r={W.fn} style={k(i)} />)}
+    <circle class="fn n" cx={at(src)[0]} cy={at(src)[1]} r={W.src} style="--k:0" />
+  </g>
+</svg>
+
+<style>
+  .tg-logo {
+    --lg-front: var(--g-700);
+    --lg-inode: var(--g-400);
+    --lg-iedge: var(--g-300);
+    --lg-unode: var(--g-200);
+    --lg-uedge: var(--g-100);
+    --lg-tint: var(--g-100);
+    display: block;
+    flex: none;
+  }
+  :global(:root[data-theme='dark']) .tg-logo {
+    --lg-front: var(--g-100);
+    --lg-inode: var(--g-400);
+    --lg-iedge: var(--g-600);
+    --lg-unode: #55554e;
+    --lg-uedge: #3d3d38;
+    --lg-tint: #1f3a2c;
+  }
+  .tint {
+    fill: var(--lg-tint);
+  }
+  .ue {
+    stroke: var(--lg-uedge);
+  }
+  .un {
+    fill: var(--lg-unode);
+  }
+  .ie {
+    stroke: var(--lg-iedge);
+  }
+  .in {
+    fill: var(--lg-inode);
+  }
+  .fe {
+    stroke: var(--lg-front);
+  }
+  .fn {
+    fill: var(--lg-front);
+  }
+
+  /* hovering the link around the mark replays the wave, from the source outwards */
+  .n {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(a:hover) > .tg-logo .n,
+    :global(a:focus-visible) > .tg-logo .n {
+      animation: lg-pulse 0.7s var(--ease-out) both;
+      animation-delay: calc(var(--k) * 85ms);
+    }
+    :global(a:hover) > .tg-logo line,
+    :global(a:hover) > .tg-logo polyline {
+      animation: lg-flash 0.7s ease both;
+      animation-delay: calc(var(--k) * 85ms);
+    }
+  }
+  @keyframes lg-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(1.45);
+    }
+  }
+  @keyframes lg-flash {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    35% {
+      opacity: 0.45;
+    }
+  }
+</style>

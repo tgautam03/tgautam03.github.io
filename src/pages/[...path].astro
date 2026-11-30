@@ -1,0 +1,351 @@
+---
+import { render } from 'astro:content';
+import 'katex/dist/katex.min.css';
+import '../styles/prose.css';
+import Base from '../layouts/Base.astro';
+import Toc from '../components/Toc.astro';
+import SeriesNav from '../components/SeriesNav.astro';
+import ReadNext from '../components/ReadNext.astro';
+import ArticleEnhancer from '../components/ArticleEnhancer.astro';
+import GemmGrid from '../components/GemmGrid.astro';
+import * as mdx from '../components/mdx';
+import {
+  getPosts,
+  getSeries,
+  postPath,
+  postsInSeries,
+  seriesOf,
+  readingTime,
+  formatDate,
+  relatedPosts,
+  tagSlug,
+  type Post,
+} from '../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { path: postPath(post) }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: Post };
+const posts = await getPosts();
+const seriesList = await getSeries();
+const { Content, headings } = await render(post);
+
+const series = seriesList.find((s) => s.id === seriesOf(post));
+const isSequence = series?.data.kind === 'sequence';
+const seq = series && isSequence ? postsInSeries(posts, series) : [];
+const idx = seq.findIndex((p) => p.id === post.id);
+const prev = idx > 0 ? seq[idx - 1] : undefined;
+const next = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : undefined;
+const related = relatedPosts(post, posts, seriesList, 3);
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const chapters = seq.filter((p) => (p.data.seriesOrder ?? 0) > 0).length;
+const order = post.data.seriesOrder;
+---
+
+<Base title={post.data.title} description={post.data.excerpt} type="article" date={post.data.date}>
+  <div class="progress" aria-hidden="true"></div>
+
+  <article class="post">
+    <header class="post-head wrap">
+      <div class="head-inner">
+        {
+          series && isSequence && (
+            <p class="crumb">
+              <a href={`/topics/${series.id}/`}>{series.data.title}</a>
+              <span>{order === 0 ? 'Overview' : `Part ${order} of ${chapters}`}</span>
+            </p>
+          )
+        }
+        {
+          series && !isSequence && (
+            <p class="crumb">
+              <a href={`/topics/${series.id}/`}>{series.data.title}</a>
+            </p>
+          )
+        }
+        <h1>{post.data.title}</h1>
+        <p class="excerpt">{post.data.excerpt}</p>
+        <div class="meta">
+          <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+          <span>{readingTime(post.body)} min read</span>
+          {post.data.draft && <span class="tag" data-tone="outline">Draft</span>}
+          {
+            post.data.tags.length > 0 && (
+              <span class="tags">
+                {post.data.tags.map((t) => (
+                  <a class="tag" href={`/tags/${tagSlug(t)}/`}>
+                    {t}
+                  </a>
+                ))}
+              </span>
+            )
+          }
+        </div>
+      </div>
+    </header>
+
+    <div class="layout wrap">
+      <aside class="left">
+        {
+          isSequence && series?.data.art === 'gemm' && (
+            <div class="side-art">
+              <GemmGrid progress="target" target="[data-article]" />
+            </div>
+          )
+        }
+        {isSequence && series && <SeriesNav series={series} posts={seq} current={post} />}
+      </aside>
+
+      <div class="body">
+        {
+          isSequence && series && (
+            <details class="series-mobile">
+              <summary>
+                {series.data.title}: {seq.length} parts
+              </summary>
+              <SeriesNav series={series} posts={seq} current={post} compact />
+            </details>
+          )
+        }
+        <div class="prose" data-article>
+          <Content components={mdx} />
+        </div>
+
+        {
+          (prev || next) && (
+            <nav class="pager" aria-label="Topic navigation">
+              {prev ? (
+                <a class="prev" href={`/${postPath(prev)}/`}>
+                  <span class="dir">Previous</span>
+                  <span class="t">{prev.data.shortTitle ?? prev.data.title}</span>
+                </a>
+              ) : (
+                <span />
+              )}
+              {next && (
+                <a class="next" href={`/${postPath(next)}/`}>
+                  <span class="dir">Next in {series?.data.title}</span>
+                  <span class="t">{next.data.shortTitle ?? next.data.title}</span>
+                </a>
+              )}
+            </nav>
+          )
+        }
+      </div>
+
+      <aside class="right">
+        {toc.length > 2 && <Toc headings={toc} />}
+      </aside>
+    </div>
+
+    <ReadNext posts={related} />
+  </article>
+
+  <ArticleEnhancer />
+</Base>
+
+<style>
+  /* Reading progress, driven by scroll position (CSS scroll-driven animation) */
+  .progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 60;
+    background: linear-gradient(90deg, var(--g-700), var(--g-400));
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+  }
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .progress {
+        animation: grow linear both;
+        animation-timeline: scroll(root);
+      }
+    }
+  }
+  @keyframes grow {
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .post-head {
+    padding-block: clamp(2.5rem, 7vw, 5rem) clamp(2rem, 4vw, 3rem);
+  }
+  .head-inner {
+    max-width: 52rem;
+    margin-inline: auto;
+  }
+  .crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    font-size: var(--t-sm);
+    color: var(--muted);
+    margin-bottom: 1.25rem;
+  }
+  .crumb a {
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--green);
+    background: var(--soft);
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+  }
+  h1 {
+    font-size: clamp(2.1rem, 5vw, 3.6rem);
+    font-stretch: 85%;
+    font-weight: 620;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+  }
+  .excerpt {
+    margin-top: 1.1rem;
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    align-items: center;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    font-size: var(--t-sm);
+    color: var(--muted);
+  }
+  .tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure)) minmax(0, 1fr);
+    gap: 3rem;
+    align-items: start;
+  }
+  .left,
+  .right {
+    position: sticky;
+    top: 6rem;
+    max-height: calc(100dvh - 7.5rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .left {
+    justify-self: end;
+    width: 100%;
+    max-width: 15rem;
+  }
+  .right {
+    max-width: 15rem;
+  }
+  .body {
+    min-width: 0;
+  }
+  /* The topic's illustration, pinned in the sidebar; fills as you read this post */
+  .side-art {
+    margin-bottom: 1.75rem;
+  }
+  .side-art :global(figcaption) {
+    text-align: left;
+    font-size: var(--t-xs);
+  }
+  .series-mobile {
+    display: none;
+  }
+
+  .pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 4rem;
+  }
+  .pager a {
+    display: block;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    text-decoration: none;
+    background: var(--surface);
+    transition: border-color 0.2s ease, transform 0.25s var(--ease-out);
+  }
+  .pager a:hover {
+    border-color: var(--green);
+    transform: translateY(-2px);
+  }
+  .pager .next {
+    text-align: right;
+    grid-column: 2;
+  }
+  .dir {
+    display: block;
+    font-size: var(--t-sm);
+    color: var(--muted);
+  }
+  .t {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  @media (max-width: 78rem) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr) 14rem;
+      max-width: calc(var(--measure) + 14rem + 3rem + 2 * var(--gutter));
+    }
+    .left {
+      display: none;
+    }
+    .series-mobile {
+      display: block;
+    }
+  }
+  @media (max-width: 60rem) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: calc(var(--measure) + 2 * var(--gutter));
+    }
+    .right {
+      display: none;
+    }
+    .head-inner {
+      max-width: var(--measure);
+    }
+  }
+
+  .series-mobile {
+    margin-bottom: 2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+  }
+  .series-mobile summary {
+    cursor: pointer;
+    padding: 0.85rem 1.1rem;
+    font-weight: 600;
+    font-size: var(--t-sm);
+  }
+  .series-mobile[open] summary {
+    border-bottom: 1px solid var(--line);
+  }
+  @media (max-width: 34rem) {
+    .pager {
+      grid-template-columns: 1fr;
+    }
+    .pager .next {
+      grid-column: 1;
+    }
+  }
+</style>

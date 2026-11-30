@@ -1,0 +1,50 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { getPosts, getSeries, tagSlug, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  const tags = new Map<string, { name: string; posts: Post[] }>();
+  for (const p of posts)
+    for (const t of p.data.tags) {
+      const slug = tagSlug(t);
+      if (!tags.has(slug)) tags.set(slug, { name: t, posts: [] });
+      tags.get(slug)!.posts.push(p);
+    }
+  return [...tags].map(([tag, v]) => ({ params: { tag }, props: v }));
+}
+
+const { name, posts } = Astro.props as { name: string; posts: Post[] };
+const seriesList = await getSeries();
+---
+
+<Base title={`Posts tagged ${name}`}>
+  <div class="wrap">
+    <header class="head">
+      <p><a href="/">All writing</a></p>
+      <h1>{name}</h1>
+      <p class="count">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</p>
+    </header>
+    <PostList posts={posts} seriesList={seriesList} />
+  </div>
+</Base>
+
+<style>
+  .head {
+    padding-block: clamp(3rem, 8vw, 5rem) 1rem;
+  }
+  .head a {
+    font-size: var(--t-sm);
+  }
+  h1 {
+    margin-top: 1rem;
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-stretch: 80%;
+    letter-spacing: -0.03em;
+  }
+  .count {
+    margin-top: 0.5rem;
+    color: var(--muted);
+  }
+</style>

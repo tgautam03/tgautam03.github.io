@@ -1,0 +1,505 @@
+---
+/**
+ * Full-page background for the home page: physics, AI and HPC in one picture.
+ *
+ * - An unstructured mesh of nodes fills the screen and stays put while you scroll.
+ * - Moving the pointer over empty space starts a wavefront at the nearest node. It
+ *   travels node to node along edges at a finite speed (physics), one hop at a time,
+ *   which is graph message passing (AI). Pointing at text, cards or links does nothing.
+ * - The mesh is split into subdomains by recursive coordinate bisection, the way work
+ *   is divided between GPUs (HPC). Dashed edges are subdomain boundaries; a small
+ *   square flashes when a wave crosses one (a halo exchange).
+ * - Scrolling down splits it into more subdomains: 2, 4, 8, then 16.
+ * - When nobody is pointing, a gentle wave starts somewhere every couple of seconds.
+ * - It fades out as the first element marked [data-mesh-fade] scrolls up the screen,
+ *   so the reading-heavy sections below sit on a clean page (and it stops drawing).
+ *
+ * Content sits above it (main and the footer have z-index 1). Pauses when the tab is
+ * hidden; draws a still frame when reduced motion is requested.
+ */
+---
+
+<div class="bg-mesh" aria-hidden="true">
+  <canvas data-bg-mesh></canvas>
+</div>
+
+<style>
+  /* Behind everything else on the page (it lives inside <main>, so -1 puts it under all content) */
+  .bg-mesh {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: opacity 0.15s linear;
+  }
+</style>
+
+<script>
+  type RGB = [number, number, number];
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-bg-mesh]');
+  const ctx = canvas?.getContext('2d');
+
+  if (canvas && ctx) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ----- colours from the design tokens -----
+    const hexToRgb = (h: string): RGB => {
+      const s = h.trim().replace('#', '');
+      return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+    };
+    const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const rgba = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+    let pal = makePalette();
+    function makePalette() {
+      const cs = getComputedStyle(document.documentElement);
+      const v = (n: string) => hexToRgb(cs.getPropertyValue(n));
+      const dark = document.documentElement.dataset.theme === 'dark';
+      const ink = v('--ink');
+      const paper = v('--paper');
+      const parts = (dark ? ['--g-400', '--g-600', '--g-500', '--g-700'] : ['--g-400', '--g-600', '--g-500', '--g-300']).map(v);
+      // Resting nodes are drawn faint (blended towards the page colour) so text stays readable on top
+      const nodeBase = dark ? mix(v('--line-strong'), v('--muted'), 0.25) : v('--line-strong');
+      return {
+        dark,
+        rest: rgba(ink, dark ? 0.06 : 0.055),
+        cut: rgba(ink, dark ? 0.12 : 0.12),
+        nodes: parts.map((p) => rgba(mix(paper, mix(nodeBase, p, 0.55), dark ? 0.62 : 0.55))),
+        nodeRGB: parts.map((p) => mix(paper, mix(nodeBase, p, 0.55), dark ? 0.62 : 0.55)),
+        lit: v(dark ? '--g-300' : '--g-600'),
+        head: v(dark ? '--g-100' : '--g-800'),
+        halo: v(dark ? '--g-200' : '--g-700'),
+      };
+    }
+
+    // ----- mesh -----
+    let W = 0, H = 0, dpr = 1;
+    let X: number[] = [], Y: number[] = [];
+    let E: Array<[number, number]> = [];
+    let adj: number[][] = [];
+    let PART: Int32Array[] = [];
+    let N = 0;
+    let fireT = new Float64Array(0), str = new Float32Array(0), par = new Int32Array(0);
+    let pend = new Float64Array(0), pS = new Float32Array(0), pP = new Int32Array(0), pT0 = new Float64Array(0);
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647), seed / 2147483647);
+
+    function build() {
+      W = window.innerWidth;
+      // use the tallest viewport we've seen, so mobile address bars don't force a rebuild
+      H = Math.max(H, window.innerHeight);
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas!.width = Math.round(W * dpr);
+      canvas!.height = Math.round(H * dpr);
+
+      const MIN = W < 600 ? 30 : 34;
+      const pad = 6;
+      seed = 11;
+      X = [];
+      Y = [];
+      const cell = MIN / Math.SQRT2, gw = Math.ceil(W / cell), gh = Math.ceil(H / cell);
+      const grid = new Int32Array(gw * gh).fill(-1);
+      const active: number[] = [];
+      const add = (x: number, y: number) => {
+        X.push(x);
+        Y.push(y);
+        grid[Math.floor(x / cell) + Math.floor(y / cell) * gw] = X.length - 1;
+        active.push(X.length - 1);
+      };
+      add(W / 2, H / 2);
+      while (active.length) {
+        const k = Math.floor(rnd() * active.length), i = active[k];
+        let placed = false;
+        for (let t = 0; t < 24; t++) {
+          const a = rnd() * Math.PI * 2, rr = MIN * (1 + rnd());
+          const x = X[i] + Math.cos(a) * rr, y = Y[i] + Math.sin(a) * rr;
+          if (x < pad || y < pad || x > W - pad || y > H - pad) continue;
+          const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+          let ok = true;
+          for (let oy = -2; oy <= 2 && ok; oy++)
+            for (let ox = -2; ox <= 2; ox++) {
+              const qx = gx + ox, qy = gy + oy;
+              if (qx < 0 || qy < 0 || qx >= gw || qy >= gh) continue;
+              const q = grid[qx + qy * gw];
+              if (q >= 0 && (X[q] - x) ** 2 + (Y[q] - y) ** 2 < MIN * MIN) {
+                ok = false;
+                break;
+              }
+            }
+          if (ok) {
+            add(x, y);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) active.splice(k, 1);
+      }
+      N = X.length;
+
+      // edges between near neighbours, found with the same grid (no O(N²) search)
+      E = [];
+      adj = Array.from({ length: N }, () => []);
+      const R = MIN * 1.75, R2 = R * R;
+      const bins = new Map<number, number[]>();
+      const bw = Math.ceil(W / R);
+      for (let i = 0; i < N; i++) {
+        const key = Math.floor(X[i] / R) + Math.floor(Y[i] / R) * bw;
+        (bins.get(key) ?? bins.set(key, []).get(key)!).push(i);
+      }
+      for (let i = 0; i < N; i++) {
+        const bx = Math.floor(X[i] / R), by = Math.floor(Y[i] / R);
+        for (let oy = -1; oy <= 1; oy++)
+          for (let ox = -1; ox <= 1; ox++) {
+            const list = bins.get(bx + ox + (by + oy) * bw);
+            if (!list) continue;
+            for (const j of list)
+              if (j > i && (X[i] - X[j]) ** 2 + (Y[i] - Y[j]) ** 2 < R2) {
+                E.push([i, j]);
+                adj[i].push(j);
+                adj[j].push(i);
+              }
+          }
+      }
+
+      // recursive coordinate bisection into 2, 4, 8, 16 subdomains
+      const rcb = (ids: number[], depth: number, out: Int32Array, id0: number) => {
+        if (depth === 0) {
+          for (const i of ids) out[i] = id0;
+          return;
+        }
+        let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+        for (const i of ids) {
+          mnx = Math.min(mnx, X[i]);
+          mxx = Math.max(mxx, X[i]);
+          mny = Math.min(mny, Y[i]);
+          mxy = Math.max(mxy, Y[i]);
+        }
+        const byX = mxx - mnx >= mxy - mny;
+        const sorted = [...ids].sort((a, b) => (byX ? X[a] - X[b] : Y[a] - Y[b]));
+        const h = sorted.length >> 1;
+        rcb(sorted.slice(0, h), depth - 1, out, id0 * 2);
+        rcb(sorted.slice(h), depth - 1, out, id0 * 2 + 1);
+      };
+      const all = Array.from({ length: N }, (_, i) => i);
+      PART = [1, 2, 3, 4].map((d) => {
+        const o = new Int32Array(N);
+        rcb(all, d, o, 0);
+        return o;
+      });
+
+      soft = new Float32Array(N).fill(1);
+      lvl = new Uint8Array(N).fill(LEVELS - 1);
+      fireT = new Float64Array(N).fill(-1e9);
+      str = new Float32Array(N);
+      par = new Int32Array(N).fill(-1);
+      pend = new Float64Array(N).fill(Infinity);
+      pS = new Float32Array(N);
+      pP = new Int32Array(N).fill(-1);
+      pT0 = new Float64Array(N);
+    }
+
+    // ----- wavefront propagation (message passing) -----
+    const SPEED = 190, REFRACTORY = 1.6, DECAY = 0.075, GLOW = 0.75;
+    let now = 0;
+    let part = new Int32Array(0);
+    const halos: Array<{ x: number; y: number; life: number; a: number }> = [];
+    const dist = (i: number, j: number) => Math.hypot(X[i] - X[j], Y[i] - Y[j]);
+
+    function fire(i: number, s: number, from: number) {
+      if (i < 0 || now < fireT[i] + REFRACTORY) return;
+      fireT[i] = now;
+      str[i] = s;
+      par[i] = from;
+      if (from >= 0 && part[from] !== part[i]) halos.push({ x: (X[i] + X[from]) / 2, y: (Y[i] + Y[from]) / 2, life: 1, a: Math.min(soft[i] ?? 1, soft[from] ?? 1) });
+      const ns = s - DECAY;
+      if (ns <= 0.05) return;
+      for (const j of adj[i]) {
+        if (now < fireT[j] + REFRACTORY) continue;
+        const t = now + (dist(i, j) / SPEED) * (0.9 + 0.2 * rnd());
+        if (t < pend[j]) {
+          pend[j] = t;
+          pS[j] = ns;
+          pP[j] = i;
+          pT0[j] = now;
+        }
+      }
+    }
+    const nearest = (x: number, y: number) => {
+      let b = -1, bd = Infinity;
+      for (let i = 0; i < N; i++) {
+        const d = (X[i] - x) ** 2 + (Y[i] - y) ** 2;
+        if (d < bd) {
+          bd = d;
+          b = i;
+        }
+      }
+      return b;
+    };
+
+    // ----- input: only over empty space -----
+    const SOLID =
+      'a, button, input, textarea, select, p, h1, h2, h3, h4, li, figure, blockquote, article, pre, code, table, img, svg, .tag, .site-header, .site-footer, [data-solid]';
+    const isBlank = (t: EventTarget | null) => t instanceof Element && !t.closest(SOLID);
+    const ptr = { on: false, last: -1, x: 0, y: 0 };
+    let lastPing = -9, lastAmbient = 0;
+    const onPointer = (e: PointerEvent) => {
+      if (vis < 0.3 || !isBlank(e.target)) {
+        ptr.on = false;
+        ptr.last = -1;
+        return;
+      }
+      ptr.on = true;
+      ptr.x = e.clientX;
+      ptr.y = e.clientY;
+      const i = nearest(ptr.x, ptr.y);
+      if (i !== ptr.last) {
+        fire(i, 1, -1);
+        ptr.last = i;
+        lastPing = now;
+      }
+      if (reduce) draw(0);
+    };
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onPointer, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => {
+      ptr.on = false;
+      ptr.last = -1;
+    });
+
+    // ----- scroll: more subdomains as you scroll, then fade out before the reading sections -----
+    const fadeEl = document.querySelector<HTMLElement>('[data-mesh-fade]');
+    const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+    const visibility = () => {
+      if (!fadeEl) return 1;
+      const vh = window.innerHeight;
+      // fully visible while the marker is below ~85% of the screen, gone once it reaches ~30%
+      return clamp01((fadeEl.getBoundingClientRect().top - vh * 0.3) / (vh * 0.55));
+    };
+    const level = () => {
+      const end = fadeEl ? fadeEl.offsetTop - window.innerHeight * 0.3 : document.documentElement.scrollHeight - window.innerHeight;
+      const p = end > 0 ? clamp01(window.scrollY / end) : 0;
+      return Math.min(3, Math.floor(p * 4));
+    };
+    let vis = visibility();
+
+    // ----- softened areas: the mesh fades behind elements marked data-mesh-soften -----
+    // (the home page's QED diagram). Behind the element's rectangle the mesh and its waves are
+    // drawn at SOFT_MIN strength; outside it they come back smoothly over SOFT_FEATHER px, so
+    // there is no visible edge. Waves still travel through, just faintly.
+    const SOFT_MIN = 0.2, SOFT_FEATHER = 110;
+    const LEVELS = 8; // alpha levels for batched drawing
+    let soft = new Float32Array(0); // per node: 1 = full strength … SOFT_MIN = faded
+    let lvl = new Uint8Array(0); // per node: soft quantised to 0..LEVELS-1
+    const softEls = Array.from(document.querySelectorAll<HTMLElement>('[data-mesh-soften]'));
+    const smooth = (a: number, b: number, x: number) => {
+      const t = clamp01((x - a) / (b - a));
+      return t * t * (3 - 2 * t);
+    };
+    function updateSoft() {
+      if (soft.length !== N) {
+        soft = new Float32Array(N);
+        lvl = new Uint8Array(N);
+      }
+      soft.fill(1);
+      for (const el of softEls) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -SOFT_FEATHER || r.top > H + SOFT_FEATHER) continue;
+        for (let i = 0; i < N; i++) {
+          // distance from the node to the rectangle (0 inside)
+          const dx = Math.max(r.left - X[i], 0, X[i] - r.right);
+          const dy = Math.max(r.top - Y[i], 0, Y[i] - r.bottom);
+          const d = Math.hypot(dx, dy);
+          // fully faded a little inside the edge, back to full strength SOFT_FEATHER px outside
+          const w = 1 - smooth(-20, SOFT_FEATHER, d === 0 ? -Math.min(X[i] - r.left, r.right - X[i], Y[i] - r.top, r.bottom - Y[i]) : d);
+          soft[i] = Math.min(soft[i], 1 - (1 - SOFT_MIN) * w);
+        }
+      }
+      for (let i = 0; i < N; i++) lvl[i] = Math.min(LEVELS - 1, Math.round(((soft[i] - SOFT_MIN) / (1 - SOFT_MIN)) * (LEVELS - 1)));
+    }
+    const levelAlpha = (k: number) => SOFT_MIN + ((1 - SOFT_MIN) * k) / (LEVELS - 1);
+
+    // ----- drawing -----
+    function draw(dt: number) {
+      now += dt;
+      part = PART[level()] ?? new Int32Array(N);
+      updateSoft();
+      const edgeL = (i: number, j: number) => Math.min(lvl[i], lvl[j]);
+      if (!reduce) {
+        if (ptr.on && now - lastPing > 1.1) {
+          fire(ptr.last >= 0 ? ptr.last : nearest(ptr.x, ptr.y), 1, -1);
+          lastPing = now;
+        }
+        if (!ptr.on && now - lastAmbient > 2.2) {
+          fire(Math.floor(rnd() * N), 0.9, -1);
+          lastAmbient = now;
+        }
+        for (let i = 0; i < N; i++)
+          if (pend[i] <= now) {
+            const s0 = pS[i], p0 = pP[i];
+            pend[i] = Infinity;
+            fire(i, s0, p0);
+          }
+      }
+
+      const c = ctx!;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, W, H);
+
+      // mesh edges (batched): solid inside a subdomain, dashed across boundaries;
+      // one batch per alpha level, so the mesh can fade behind softened areas
+      c.lineWidth = 1;
+      for (let b = 0; b < LEVELS; b++) {
+        c.globalAlpha = levelAlpha(b);
+        c.strokeStyle = pal.rest;
+        c.beginPath();
+        for (const [i, j] of E)
+          if (part[i] === part[j] && edgeL(i, j) === b) {
+            c.moveTo(X[i], Y[i]);
+            c.lineTo(X[j], Y[j]);
+          }
+        c.stroke();
+        c.strokeStyle = pal.cut;
+        c.setLineDash([3, 4]);
+        c.beginPath();
+        for (const [i, j] of E)
+          if (part[i] !== part[j] && edgeL(i, j) === b) {
+            c.moveTo(X[i], Y[i]);
+            c.lineTo(X[j], Y[j]);
+          }
+        c.stroke();
+        c.setLineDash([]);
+      }
+      c.globalAlpha = 1;
+
+      // paths the waves have taken (fading)
+      for (let i = 0; i < N; i++) {
+        const p = par[i];
+        if (p < 0) continue;
+        const g = str[i] * Math.exp(-(now - fireT[i]) / GLOW) * Math.min(soft[i], soft[p]);
+        if (g < 0.03) continue;
+        c.strokeStyle = rgba(pal.lit, g * 0.9);
+        c.lineWidth = 1 + g * 1.4;
+        c.beginPath();
+        c.moveTo(X[p], Y[p]);
+        c.lineTo(X[i], Y[i]);
+        c.stroke();
+      }
+
+      // messages in flight
+      for (let j = 0; j < N; j++) {
+        if (pend[j] === Infinity) continue;
+        const p = pP[j];
+        const f = Math.min(1, (now - pT0[j]) / (pend[j] - pT0[j]));
+        const x = X[p] + (X[j] - X[p]) * f, y = Y[p] + (Y[j] - Y[p]) * f;
+        const sj = pS[j] * Math.min(soft[j], soft[p]);
+        c.strokeStyle = rgba(pal.lit, sj * 0.9);
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(X[p], Y[p]);
+        c.lineTo(x, y);
+        c.stroke();
+        c.fillStyle = rgba(pal.head, sj);
+        c.beginPath();
+        c.arc(x, y, 1.8, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // halo exchanges
+      for (let k = halos.length - 1; k >= 0; k--) {
+        const h = halos[k];
+        h.life -= dt * 2.2;
+        if (h.life <= 0) {
+          halos.splice(k, 1);
+          continue;
+        }
+        const r = 4 + (1 - h.life) * 8;
+        c.strokeStyle = rgba(pal.halo, h.life * 0.8 * h.a);
+        c.lineWidth = 1.2;
+        c.strokeRect(h.x - r / 2, h.y - r / 2, r, r);
+      }
+
+      // resting nodes, batched by subdomain colour (and alpha level)
+      for (let b = 0; b < LEVELS; b++) {
+        c.globalAlpha = levelAlpha(b);
+        for (let k = 0; k < 4; k++) {
+          c.fillStyle = pal.nodes[k];
+          c.beginPath();
+          for (let i = 0; i < N; i++) {
+            if (part[i] % 4 !== k || lvl[i] !== b) continue;
+            c.moveTo(X[i] + 2, Y[i]);
+            c.arc(X[i], Y[i], 2, 0, Math.PI * 2);
+          }
+          c.fill();
+        }
+      }
+      c.globalAlpha = 1;
+      // glowing nodes on top
+      for (let i = 0; i < N; i++) {
+        const g = str[i] * Math.exp(-(now - fireT[i]) / GLOW);
+        if (g < 0.03) continue;
+        c.globalAlpha = soft[i];
+        c.fillStyle = rgba(mix(pal.nodeRGB[part[i] % 4], pal.lit, Math.min(1, g * 1.3)));
+        c.beginPath();
+        c.arc(X[i], Y[i], 2 + g * 2.6, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+
+    // ----- loop -----
+    let running = false, prev = 0;
+    const loop = (ts: number) => {
+      vis = visibility();
+      canvas.style.opacity = vis.toFixed(3);
+      if (document.hidden || vis <= 0.005) {
+        running = false;
+        return;
+      }
+      const dt = prev ? Math.min(0.05, (ts - prev) / 1000) : 0;
+      prev = ts;
+      draw(dt);
+      requestAnimationFrame(loop);
+    };
+    const start = () => {
+      vis = visibility();
+      canvas.style.opacity = vis.toFixed(3);
+      if (reduce) {
+        draw(0);
+        return;
+      }
+      if (vis <= 0.005) return;
+      if (!running && !document.hidden) {
+        running = true;
+        prev = 0;
+        requestAnimationFrame(loop);
+      }
+    };
+
+    build();
+    start();
+    document.addEventListener('visibilitychange', start);
+    window.addEventListener('scroll', start, { passive: true });
+    window.addEventListener('themechange', () => {
+      pal = makePalette();
+      draw(0);
+    });
+    let lastW = window.innerWidth, timer = 0;
+    window.addEventListener('resize', () => {
+      // rebuild when the width changes or the screen gets taller (not when a mobile address bar hides)
+      if (window.innerWidth === lastW && window.innerHeight <= H) return;
+      lastW = window.innerWidth;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        H = 0;
+        build();
+        draw(0);
+      }, 150);
+    });
+  }
+</script>
