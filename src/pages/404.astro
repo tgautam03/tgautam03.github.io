@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page not found">
+  <div class="wrap nf">
+    <p class="code">404</p>
+    <h1>This page doesn’t exist.</h1>
+    <p>The link may be old, or the post may have moved. Everything on the site is listed on the home page.</p>
+    <p><a class="button button-primary" href="/">Go to all writing</a></p>
+  </div>
+</Base>
+
+<style>
+  .nf {
+    padding-block: clamp(4rem, 12vw, 9rem);
+    max-width: 44rem;
+  }
+  .code {
+    font-size: clamp(4rem, 14vw, 9rem);
+    font-weight: 300;
+    font-stretch: 75%;
+    line-height: 1;
+    color: var(--bright);
+  }
+  h1 {
+    margin-top: 1rem;
+    font-size: var(--t-3xl);
+  }
+  p {
+    margin-top: 1rem;
+    color: var(--muted);
+    font-family: var(--font-serif);
+    font-size: var(--t-md);
+  }
+  p:last-child {
+    margin-top: 2rem;
+  }
+</style>

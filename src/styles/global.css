@@ -1,0 +1,379 @@
+/* ==========================================================================
+   Tushar Gautam — design tokens
+   One hue: a deep racing green (#056544), in the British-racing-green family
+   but its own shade. The full green scale below does all the differentiation;
+   there is no second accent colour in the UI. (Code highlighting is the one
+   place with many colours, for readability: see src/lib/code-themes.mjs.)
+   Light mode is near-white paper; dark mode is a soft warm charcoal (the
+   same family of greys as the Claude app's dark mode), with warm neutral
+   text so the green accents carry all the colour.
+   Every text colour passes WCAG AA on its background in both themes.
+   ========================================================================== */
+
+:root {
+  /* Racing green scale (OKLCH hue 162; 700 is the brand colour). Same in both themes. */
+  --g-50: #f0faf4;
+  --g-100: #def3e7;
+  --g-200: #c2e7d3;
+  --g-300: #95d5b5;
+  --g-400: #69bb94;
+  --g-500: #3e9e74;
+  --g-600: #1a825b;
+  --g-700: #056544; /* brand green */
+  --g-800: #025034;
+  --g-900: #003b25;
+  --g-950: #012114;
+
+  color-scheme: light;
+
+  /* Surfaces: near-white paper, pure white cards */
+  --paper: #f9fdfb;
+  --surface: #ffffff;
+  --surface-2: #eef6f1;
+  --line: #dbe4df;
+  --line-strong: #bbc7c1;
+
+  /* Text (green-tinted neutrals) */
+  --ink: #101814;
+  --muted: #4f5b55;
+
+  /* Semantic greens */
+  --green: var(--g-700);        /* links and green text (6.9:1 on paper) */
+  --green-strong: var(--g-800); /* hover */
+  --accent: var(--g-700);       /* solid buttons */
+  --on-accent: #ffffff;
+  --accent-hover: var(--g-800);
+  --bright: var(--g-500);       /* indicators: current item, highlights, focus ring */
+  --soft: var(--g-100);         /* tinted chips, selection */
+  --softer: var(--g-50);        /* note backgrounds */
+
+  /* Big green panels (series) */
+  --panel-from: var(--g-800);
+  --panel-to: var(--g-700);
+  --on-panel: var(--g-50);
+  --on-panel-muted: rgb(240 250 244 / 74%);
+  --panel-accent: var(--g-200);
+
+  /* Error output in notebooks */
+  --danger: #b42318;
+
+  /* Code */
+  --code-bg: #f2f9f5;
+  --code-ink: #1a2620;
+
+  /* Figures sit on a white plate in both themes so white-background PNGs look right */
+  --plate: #ffffff;
+
+  /* Chart series colours, in order */
+  --chart-1: var(--g-700);
+  --chart-2: var(--g-400);
+  --chart-3: var(--g-900);
+  --chart-4: var(--g-500);
+  --chart-5: var(--g-300);
+  --chart-6: var(--g-800);
+
+  --shadow: 0 1px 0 rgb(16 24 20 / 4%), 0 8px 24px -12px rgb(16 24 20 / 18%);
+
+  /* Type */
+  --font-sans: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-serif: 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Scale (classical: 12 14 16 18 21 24 30 36 48 60 72) */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-md: 1.125rem;
+  --t-lg: 1.3125rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 1.875rem;
+  --t-3xl: 2.25rem;
+  --t-4xl: 3rem;
+
+  --measure: 42rem;        /* ~70 characters of serif body */
+  --page: 74rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --radius-s: 6px;
+  --radius-m: 12px;
+  --radius-l: 22px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Warm charcoal surfaces */
+  --paper: #21211d;
+  --surface: #2c2c28;
+  --surface-2: #353531;
+  --line: #3a3a35;
+  --line-strong: #4a4a44;
+
+  /* Warm neutral text */
+  --ink: #ecebe6;
+  --muted: #a9a79f;
+
+  --green: var(--g-300);
+  --green-strong: var(--g-200);
+  --accent: var(--g-400);
+  --on-accent: #0b1a14;
+  --accent-hover: var(--g-300);
+  --bright: var(--g-400);
+  --soft: #1f3a2c;   /* green tint on charcoal: chips, active nav */
+  --softer: #1c2a22; /* note backgrounds */
+
+  --panel-from: var(--g-900);
+  --panel-to: var(--g-700);
+
+  --danger: #f97066;
+
+  --code-bg: #1e1e1b; /* a step darker than the page, so code reads as inset */
+  --code-ink: #e6e5df;
+
+  --plate: #f4f3ef;
+
+  --chart-1: var(--g-300);
+  --chart-2: var(--g-500);
+  --chart-3: var(--g-200);
+  --chart-4: var(--g-600);
+  --chart-5: var(--g-400);
+  --chart-6: var(--g-100);
+
+  --shadow: 0 1px 0 rgb(0 0 0 / 30%), 0 12px 32px -16px rgb(0 0 0 / 70%);
+}
+
+/* ----- Reset-ish ----- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 5.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  /* Smooth cross-page transitions in browsers that support them (no JS needed). */
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--t-base);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+main {
+  flex: 1;
+}
+
+/* Page content sits above full-page background art (see BackgroundMesh) */
+main,
+.site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--green);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+a:hover {
+  color: var(--green-strong);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+::selection {
+  background: var(--g-200);
+  color: var(--ink);
+}
+/* dark mode: a deep green with near-white text (light green made the light text unreadable) */
+:root[data-theme='dark'] ::selection {
+  background: var(--g-700);
+  color: var(--g-50);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--page);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-s);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Section heading used on index pages */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.section-head h2 {
+  font-size: var(--t-2xl);
+}
+
+.section-head p {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+/* Small rounded tag */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  line-height: 1;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.tag:hover {
+  background: var(--soft);
+  color: var(--green);
+}
+
+/* Series label */
+.tag[data-tone='green'] {
+  background: var(--soft);
+  color: var(--green);
+}
+
+/* Draft label: outlined, so it reads differently from the series label */
+.tag[data-tone='outline'] {
+  background: transparent;
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--bright);
+}
+
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 500 var(--t-sm) / 1 var(--font-sans);
+  padding: 0.8rem 1.15rem;
+  border-radius: 999px;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: transform 0.2s var(--ease-out), background-color 0.2s ease, color 0.2s ease;
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-primary:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.button-ghost {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.button-ghost:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* ----- Reveal-on-scroll utility -----
+   Add data-reveal to any element to fade it in when it scrolls into view.
+   (Wired up in src/components/RevealScript.astro.) */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.7s var(--ease-out), transform 0.7s var(--ease-out);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .js [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}

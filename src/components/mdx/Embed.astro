@@ -1,0 +1,50 @@
+---
+/**
+ * Embed anything that offers an iframe: YouTube, Observable, Desmos, a Colab,
+ * a Plotly/Bokeh HTML export in public/, a CodePen, etc.
+ *
+ *   <Embed src="https://www.youtube-nocookie.com/embed/VIDEO_ID" title="Talk" />
+ *   <Embed src="/embeds/my-bokeh-plot.html" title="Roofline" aspect="4/3" />
+ */
+interface Props {
+  src: string;
+  title: string;
+  aspect?: string;
+  height?: number;
+  caption?: string;
+}
+const { src, title, aspect = '16/9', height, caption } = Astro.props;
+---
+
+<figure class="embed">
+  <div class="frame" style={height ? `height:${height}px` : `aspect-ratio:${aspect}`}>
+    <iframe src={src} title={title} loading="lazy" allow="fullscreen; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .embed {
+    margin-inline: 0;
+  }
+  .frame {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  figcaption {
+    margin-top: 0.75rem;
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    color: var(--muted);
+    text-align: center;
+  }
+</style>

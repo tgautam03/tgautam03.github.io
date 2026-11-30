@@ -1,0 +1,553 @@
+---
+/**
+ * The home page hero: one panel with the Feynman quote (passed in as the slot) and a live
+ * Feynman diagram beside it, with a readout along the bottom.
+ *
+ * A live Feynman diagram of the electron's magnetic moment (the "g-2" vertex):
+ * an electron comes in, meets a photon, and leaves. When the panel first comes into view the
+ * diagram builds up loops of virtual particles, one order of QED at a time, and the readout shows
+ * how many digits of the measured value each order gets right (theory and experiment now agree
+ * to about 1 part in 10^12). After that the pointer is the photon: the photon line follows it,
+ * and the closer it gets to the electron, the more loops it resolves. On touch screens, drag.
+ *
+ * Numbers, checked:
+ * - Measured g/2 = 1.001 159 652 180 59(13): Fan, Myers, Sukra & Gabrielse, PRL 130, 071801 (2023).
+ * - Each step is the QED series up to that many loops, using the mass-independent coefficients
+ *   A1(2) = 0.5, A1(4) = -0.328478965579, A1(6) = 1.181241456587, A1(8) = -1.912245764926,
+ *   A1(10) = 6.737. Partial sums and digits that match the measurement:
+ *     0 loops (Dirac)  1                   3 digits
+ *     1 loop           1.001 161 409 7     5 digits   (Schwinger 1948, alpha/2pi; 1 diagram)
+ *     2 loops          1.001 159 637 4     8 digits   (7 diagrams)
+ *     3 loops          1.001 159 652 23   10 digits   (72 diagrams)
+ *     4 loops          1.001 159 652 175  11 digits   (891 diagrams)
+ *     5 loops + muon, tau, hadronic and weak terms   (12,672 diagrams at 5 loops):
+ *                      1.001 159 652 180 25 with alpha from rubidium (2020): 13 digits
+ *                      1.001 159 652 181 61 with alpha from caesium (2018):  12 digits
+ *   so the readout claims 12, which holds whichever alpha is used.
+ * - The drawn loops are one real diagram of each order: a vertex correction (one photon across
+ *   the vertex), a ladder of two, a vacuum-polarisation bubble in the outer photon, then electron
+ *   self-energies on the inner electron lines. Arrows follow the electron through time (upwards).
+ */
+const MEASURED = '1.00115965218059';
+const digits = MEASURED.split('').map((ch, i) => ({ ch, i, gap: i > 2 && (i - 2) % 3 === 0 }));
+---
+
+<figure class="qed" data-qed>
+  <div class="words">
+    <slot />
+  </div>
+  <canvas data-qed-canvas data-solid aria-hidden="true"></canvas>
+  <figcaption class="readout">
+    <span class="visually-hidden">
+      Animated Feynman diagram of an electron interacting with a photon. Loops of virtual particles are added one at a time,
+      and the digits show how much of the electron's measured magnetic moment each order of quantum electrodynamics
+      gets right.
+    </span>
+    <p class="g" title="Measured in 2023: g/2 = 1.001 159 652 180 59">
+      <span class="lbl">g/2 =</span>
+      <span class="digits"
+        >{digits.map((d) => <span class:list={['d', { gap: d.gap }]} data-d={d.i}>{d.ch}</span>)}</span
+      >
+    </p>
+    <div class="words-out">
+      <p class="note"><strong data-note-main>No loops</strong> <span data-note-sub>Dirac's theory gives exactly 1, right to 3 digits.</span></p>
+      <p class="hint" data-hint>Your pointer is the photon: bring it closer to the vertex to add loops.</p>
+    </div>
+  </figcaption>
+</figure>
+
+<style>
+  /*
+   * The quote (slotted in) beside the diagram, the readout along the bottom.
+   * No card around it: it sits on the page, over the background mesh, so it reads as the
+   * top of the home page rather than one of the topic cards below. The background mesh runs
+   * behind all of it, and empty space around the quote still sends mesh waves. (To fade the mesh
+   * behind the diagram, add data-mesh-soften to the canvas; see BackgroundMesh.astro.)
+   */
+  .qed {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas:
+      'words art'
+      'readout readout';
+    column-gap: clamp(1.5rem, 4vw, 3.5rem);
+  }
+  /* a soft halo in the page colour keeps text readable when a mesh wave passes underneath */
+  .words,
+  .readout {
+    text-shadow:
+      0 0 3px var(--paper),
+      0 0 8px var(--paper),
+      0 0 14px var(--paper);
+  }
+  .words {
+    grid-area: words;
+    align-self: center;
+    padding-block: 1rem;
+  }
+  canvas {
+    grid-area: art;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1.55;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+  .readout {
+    grid-area: readout;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem clamp(1.25rem, 3vw, 2.5rem);
+    margin-top: clamp(0.75rem, 2vw, 1.25rem);
+    padding-block: 1rem 0;
+    border-top: 1px solid var(--line-strong);
+  }
+  .g {
+    font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .lbl {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    color: var(--muted);
+    margin-right: 0.35em;
+  }
+  .d {
+    color: var(--line-strong);
+    transition: color 0.4s ease;
+  }
+  .d.gap {
+    margin-left: 0.22em;
+  }
+  .d.hit {
+    color: var(--green);
+  }
+  .words-out {
+    display: grid;
+    gap: 0.2rem;
+    max-width: 40rem;
+  }
+  .note {
+    font-size: var(--t-sm);
+    line-height: 1.45;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .note strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .hint {
+    font-size: var(--t-xs);
+    line-height: 1.45;
+    color: var(--muted);
+    font-style: italic;
+    font-family: var(--font-serif);
+    text-wrap: pretty;
+  }
+  @media (max-width: 46rem) {
+    .qed {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'words' 'art' 'readout';
+    }
+    .words {
+      padding-block: 0 1rem;
+    }
+    .readout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .d {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  type P = { x: number; y: number };
+
+  const fig = document.querySelector<HTMLElement>('[data-qed]');
+  const canvas = fig?.querySelector<HTMLCanvasElement>('[data-qed-canvas]');
+  const ctx = canvas?.getContext('2d');
+
+  if (fig && canvas && ctx) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const digitEls = Array.from(fig.querySelectorAll<HTMLElement>('[data-d]'));
+    const noteMain = fig.querySelector<HTMLElement>('[data-note-main]')!;
+    const noteSub = fig.querySelector<HTMLElement>('[data-note-sub]')!;
+
+    // characters of "1.00115965218059" that each order gets right, and what to say about it
+    const STEPS = [
+      { n: 4, main: 'No loops', sub: "Dirac's theory gives exactly 1, right to 3 digits." },
+      { n: 6, main: '1 loop, 1 diagram', sub: 'Schwinger, 1948. Matches the measured value to 5 digits.' },
+      { n: 9, main: '2 loops, 7 diagrams', sub: 'Matches the measured value to 8 digits.' },
+      { n: 11, main: '3 loops, 72 diagrams', sub: 'Matches the measured value to 10 digits.' },
+      { n: 12, main: '4 loops, 891 diagrams', sub: 'Matches the measured value to 11 digits.' },
+      { n: 13, main: '5 loops, 12,672 diagrams', sub: 'With the rest of the Standard Model, it matches to 12 digits.' },
+    ];
+    const MAX = STEPS.length - 1;
+
+    // ----- colours from the design tokens -----
+    let pal = palette();
+    function palette() {
+      const cs = getComputedStyle(document.documentElement);
+      const v = (n: string) => cs.getPropertyValue(n).trim();
+      const dark = document.documentElement.dataset.theme === 'dark';
+      return {
+        line: v('--ink'),
+        photon: v(dark ? '--g-300' : '--g-700'),
+        fresh: v(dark ? '--g-200' : '--g-500'),
+        dot: v(dark ? '--g-300' : '--g-500'),
+        label: v('--muted'),
+      };
+    }
+
+    // ----- size -----
+    let W = 0;
+    let H = 0;
+    let S = 1; // scale relative to a 420px-wide panel
+    const resize = () => {
+      const r = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = r.width;
+      H = r.height;
+      S = Math.max(0.7, W / 420);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    // ----- geometry: time runs upwards, electron in from the bottom, out at the top -----
+    const geo = () => {
+      const V = { x: W * 0.6, y: H * 0.5 };
+      const A = { x: W * 0.13, y: H * 0.92 };
+      const B = { x: W * 0.13, y: H * 0.08 };
+      return { V, A, B, rest: { x: W * 0.95, y: H * 0.5 } };
+    };
+    const lerp = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const dist = (a: P, b: P) => Math.hypot(b.x - a.x, b.y - a.y);
+
+    // wavy photon along a parametric path; prog draws only the first part (for draw-in)
+    type Path = (u: number) => { p: P; t: P };
+    const linePath = (a: P, b: P): Path => {
+      const L = dist(a, b) || 1;
+      const t = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+      return (u) => ({ p: lerp(a, b, u), t });
+    };
+    const arcPath = (c: P, r: number, th0: number, dth: number): Path => (u) => {
+      const th = th0 + dth * u;
+      const s = Math.sign(dth) || 1;
+      return { p: { x: c.x + r * Math.cos(th), y: c.y + r * Math.sin(th) }, t: { x: -Math.sin(th) * s, y: Math.cos(th) * s } };
+    };
+    function wavy(path: Path, len: number, amp: number, phase: number, prog = 1) {
+      if (prog <= 0 || len <= 0) return;
+      const wl = 11 * S;
+      const n = Math.max(10, Math.ceil((len * prog) / 2));
+      ctx!.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const u = (prog * i) / n;
+        const { p, t } = path(u);
+        const s = u * len;
+        const env = Math.min(1, s / (5 * S), (len - s) / (5 * S));
+        const o = amp * Math.sin((s / wl) * Math.PI * 2 - phase) * Math.max(0, env);
+        const x = p.x - t.y * o;
+        const y = p.y + t.x * o;
+        i ? ctx!.lineTo(x, y) : ctx!.moveTo(x, y);
+      }
+      ctx!.stroke();
+    }
+    function arrow(at: P, dir: P, size: number) {
+      const L = Math.hypot(dir.x, dir.y) || 1;
+      const d = { x: dir.x / L, y: dir.y / L };
+      const n = { x: -d.y, y: d.x };
+      ctx!.beginPath();
+      ctx!.moveTo(at.x - d.x * size + n.x * size * 0.75, at.y - d.y * size + n.y * size * 0.75);
+      ctx!.lineTo(at.x, at.y);
+      ctx!.lineTo(at.x - d.x * size - n.x * size * 0.75, at.y - d.y * size - n.y * size * 0.75);
+      ctx!.stroke();
+    }
+    function dot(p: P, r: number, color: string, alpha = 1) {
+      ctx!.globalAlpha = alpha;
+      ctx!.fillStyle = color;
+      ctx!.beginPath();
+      ctx!.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx!.fill();
+      ctx!.globalAlpha = 1;
+    }
+
+    // ----- state -----
+    let order = -1; // number of loops shown (0..5)
+    const appear = [0, 0, 0, 0, 0, 0]; // per loop element, eased 0..1
+    let phase = 0;
+    let flow = 0;
+    let clock = 0;
+    let E: P | null = null; // far end of the external photon
+    let target: P | null = null; // pointer position, or null when idle
+    let boost = 0; // extra wiggle while the pointer moves
+    let lastPtr: P | null = null;
+
+    // self-energy arc between two points of one leg, bulging away from the other leg
+    function seArc(a: P, b: P, away: P): { path: Path; len: number } {
+      const c = lerp(a, b, 0.5);
+      const r = dist(a, b) / 2;
+      const th0 = Math.atan2(a.y - c.y, a.x - c.x);
+      const mid = Math.atan2(away.y, away.x);
+      // choose the sweep direction whose midpoint points "away"
+      const test = (d: number) => Math.cos(th0 + d / 2 - mid);
+      const dth = test(Math.PI) > test(-Math.PI) ? Math.PI : -Math.PI;
+      return { path: arcPath(c, r, th0, dth), len: Math.PI * r };
+    }
+
+    function draw(dt: number) {
+      const { V, A, B, rest } = geo();
+      ctx!.clearRect(0, 0, W, H);
+      ctx!.lineCap = 'round';
+      ctx!.lineJoin = 'round';
+
+      // ease the loop elements towards the current order
+      for (let k = 1; k <= MAX; k++) {
+        const goal = order >= k ? 1 : 0;
+        appear[k] = reduce ? goal : appear[k] + (goal - appear[k]) * (1 - Math.exp(-dt * 5));
+        if (Math.abs(goal - appear[k]) < 0.002) appear[k] = goal;
+      }
+
+      const lw = 1.6 * S;
+      const amp = 3.6 * S;
+      const inAt = (s: number) => lerp(V, A, s);
+      const outAt = (s: number) => lerp(V, B, s);
+      const colorFor = (k: number) => (k === order && appear[k] < 1.01 ? pal.fresh : pal.photon);
+
+      // electron line: in from A to the vertex, out to B
+      ctx!.strokeStyle = pal.line;
+      ctx!.lineWidth = lw;
+      ctx!.beginPath();
+      ctx!.moveTo(A.x, A.y);
+      ctx!.lineTo(V.x, V.y);
+      ctx!.lineTo(B.x, B.y);
+      ctx!.stroke();
+      arrow(inAt(0.62), { x: V.x - A.x, y: V.y - A.y }, 5.5 * S);
+      arrow(outAt(0.62), { x: B.x - V.x, y: B.y - V.y }, 5.5 * S);
+
+      // external photon: the field probing the electron (follows the pointer)
+      const sway = { x: rest.x, y: rest.y + Math.sin(clock * 0.7) * H * 0.05 };
+      const goal = target ?? sway;
+      if (!E) E = { ...goal };
+      const k = reduce ? 1 : 1 - Math.exp(-dt * 7);
+      E = { x: E.x + (goal.x - E.x) * k, y: E.y + (goal.y - E.y) * k };
+      boost *= Math.exp(-dt * 2.5);
+      ctx!.strokeStyle = pal.photon;
+      ctx!.lineWidth = lw;
+      wavy(linePath(E, V), dist(E, V), amp * (1 + boost), phase * 1.4);
+
+      // loop 1 and 2: virtual photons exchanged between the incoming and outgoing electron
+      const rungs: [number, number][] = [
+        [1, 0.42],
+        [2, 0.8],
+      ];
+      for (const [k2, s] of rungs) {
+        if (appear[k2] <= 0) continue;
+        const a = inAt(s);
+        const b = outAt(s);
+        ctx!.strokeStyle = colorFor(k2);
+        ctx!.globalAlpha = Math.min(1, appear[k2] * 1.4);
+        if (k2 === 2 && appear[3] > 0) {
+          // loop 3: an electron-positron bubble inside the outer photon (vacuum polarisation)
+          const m = lerp(a, b, 0.5);
+          const R = H * 0.07 * appear[3];
+          const L = dist(a, b);
+          const ua = (L / 2 - R) / L;
+          wavy(linePath(a, lerp(a, b, ua)), L * ua, amp, phase, appear[k2]);
+          wavy(linePath(b, lerp(b, a, ua)), L * ua, amp, -phase, appear[k2]);
+          ctx!.globalAlpha = Math.min(1, appear[3] * 1.4);
+          ctx!.strokeStyle = order === 3 ? pal.fresh : pal.line;
+          ctx!.beginPath();
+          ctx!.arc(m.x, m.y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * appear[3]);
+          ctx!.stroke();
+          if (appear[3] > 0.9) {
+            arrow({ x: m.x - R, y: m.y }, { x: 0, y: 1 }, 4.5 * S);
+            arrow({ x: m.x + R, y: m.y }, { x: 0, y: -1 }, 4.5 * S);
+            const th = -clock * 2.2; // anticlockwise on screen: down the left side, up the right, as the arrows show
+            dot({ x: m.x + R * Math.cos(th), y: m.y + R * Math.sin(th) }, 2.2 * S, pal.dot, 0.9);
+          }
+        } else {
+          wavy(linePath(a, b), dist(a, b), amp, phase, appear[k2]);
+        }
+        ctx!.globalAlpha = 1;
+        dot(a, 2.6 * S, pal.line, Math.min(1, appear[k2] * 2));
+        if (appear[k2] > 0.98) dot(b, 2.6 * S, pal.line);
+      }
+
+      // loops 4 and 5: self-energy, the electron briefly emitting and reabsorbing a photon
+      const legs: [number, (s: number) => P, P][] = [
+        [4, inAt, { x: B.x - A.x, y: B.y - A.y }],
+        [5, outAt, { x: A.x - B.x, y: A.y - B.y }],
+      ];
+      for (const [k3, at, other] of legs) {
+        if (appear[k3] <= 0) continue;
+        const a = at(0.1);
+        const b = at(0.3);
+        // "away" = perpendicular to the leg, on the side away from the other leg
+        const d = { x: b.x - a.x, y: b.y - a.y };
+        let n = { x: -d.y, y: d.x };
+        if (n.x * other.x + n.y * other.y > 0) n = { x: -n.x, y: -n.y };
+        const { path, len } = seArc(a, b, n);
+        ctx!.strokeStyle = colorFor(k3);
+        ctx!.globalAlpha = Math.min(1, appear[k3] * 1.4);
+        wavy(path, len, amp * 0.85, phase * 1.2, appear[k3]);
+        ctx!.globalAlpha = 1;
+        dot(a, 2.6 * S, pal.line, Math.min(1, appear[k3] * 2));
+        if (appear[k3] > 0.98) dot(b, 2.6 * S, pal.line);
+      }
+
+      // the vertex, and electrons flowing through the diagram
+      dot(V, 3.4 * S, pal.line);
+      if (!reduce) {
+        const La = dist(A, V);
+        const Lb = dist(V, B);
+        for (let i = 0; i < 3; i++) {
+          const q = ((flow + i / 3) % 1) * (La + Lb);
+          const p = q < La ? lerp(A, V, q / La) : lerp(V, B, (q - La) / Lb);
+          dot(p, 7 * S, pal.dot, 0.16);
+          dot(p, 2.6 * S, pal.dot, 0.95);
+        }
+      }
+
+      // labels
+      ctx!.fillStyle = pal.label;
+      ctx!.font = `italic ${Math.round(14 * S)}px "IBM Plex Serif", Georgia, serif`;
+      ctx!.textBaseline = 'middle';
+      ctx!.textAlign = 'right';
+      ctx!.fillText('e⁻', A.x - 8 * S, A.y);
+      ctx!.fillText('e⁻', B.x - 8 * S, B.y);
+      ctx!.textAlign = 'center';
+      ctx!.fillText('γ', E.x, E.y - 14 * S);
+      ctx!.textAlign = 'start';
+    }
+
+    // ----- order: builds up once, then follows the pointer -----
+    let settled = 0; // the order to show when the pointer is away
+    let building = 0; // timer id while the first build-up runs
+    const setOrder = (o: number) => {
+      if (o === order) return;
+      order = o;
+      const st = STEPS[o];
+      digitEls.forEach((d) => d.classList.toggle('hit', Number(d.dataset.d) < st.n));
+      noteMain.textContent = st.main;
+      noteSub.textContent = st.sub;
+      if (reduce) draw(0);
+    };
+    const build = () => {
+      if (reduce) {
+        settled = MAX;
+        setOrder(MAX);
+        return;
+      }
+      building = window.setInterval(() => {
+        settled = Math.min(MAX, settled + 1);
+        if (target === null) setOrder(settled);
+        if (settled >= MAX) stopBuild();
+      }, 900);
+    };
+    const stopBuild = () => {
+      clearInterval(building);
+      building = 0;
+    };
+    // closer to the vertex resolves more loops
+    const orderAt = (p: P) => {
+      const { V } = geo();
+      const d = dist(p, V) / W;
+      return Math.max(0, Math.min(MAX, Math.round((MAX * (0.6 - d)) / (0.6 - 0.08))));
+    };
+    if (window.matchMedia('(hover: none)').matches) {
+      const hint = fig.querySelector<HTMLElement>('[data-hint]');
+      if (hint) hint.textContent = 'Drag to move the photon: closer to the vertex adds loops.';
+    }
+
+    // ----- pointer is the photon -----
+    const toLocal = (e: PointerEvent): P => {
+      const r = canvas.getBoundingClientRect();
+      return { x: Math.min(W - 6, Math.max(6, e.clientX - r.left)), y: Math.min(H - 6, Math.max(6, e.clientY - r.top)) };
+    };
+    canvas.addEventListener('pointermove', (e) => {
+      const p = toLocal(e);
+      if (lastPtr) boost = Math.min(1.6, boost + dist(p, lastPtr) / (60 * S));
+      lastPtr = p;
+      target = p;
+      if (building) stopBuild();
+      settled = MAX;
+      setOrder(orderAt(p));
+      if (reduce) draw(0);
+    });
+    canvas.addEventListener('pointerdown', (e) => {
+      target = toLocal(e);
+      boost = 1.2;
+      if (building) stopBuild();
+      settled = MAX;
+      setOrder(orderAt(target));
+      if (reduce) draw(0);
+    });
+    const release = () => {
+      target = null;
+      lastPtr = null;
+      setOrder(settled);
+      if (reduce) draw(0);
+    };
+    canvas.addEventListener('pointerleave', release);
+    canvas.addEventListener('pointercancel', release);
+
+    // ----- animation loop, only while visible -----
+    let raf = 0;
+    let last = 0;
+    let visible = false;
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      clock += dt;
+      phase += dt * 5.5;
+      flow = (flow + dt * 0.11) % 1;
+      draw(dt);
+      raf = requestAnimationFrame(frame);
+    };
+    const start = () => {
+      if (reduce || raf || !visible || document.hidden) return;
+      last = 0;
+      raf = requestAnimationFrame(frame);
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    resize();
+    setOrder(0);
+    draw(1);
+    let built = false;
+    new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting;
+        visible ? start() : stop();
+        if (visible && !built) {
+          built = true;
+          window.setTimeout(build, 700);
+        }
+      },
+      { threshold: 0.4 },
+    ).observe(fig);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    new ResizeObserver(() => {
+      resize();
+      draw(0);
+    }).observe(canvas);
+    window.addEventListener('themechange', () => {
+      pal = palette();
+      draw(0);
+    });
+    document.fonts?.ready.then(() => draw(0));
+  }
+</script>

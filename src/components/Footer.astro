@@ -1,0 +1,79 @@
+---
+import Logo from './Logo.astro';
+import { SITE } from '../site.config';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="wrap inner">
+    <div class="sig">
+      <Logo size={40} />
+      <div>
+        <p class="quote">“What I cannot create, I do not understand.”</p>
+        <p class="who">Richard Feynman</p>
+      </div>
+    </div>
+    <ul class="links">
+      <li><a href={`https://github.com/${SITE.github}`}>GitHub</a></li>
+      <li><a href="/feed.xml">RSS</a></li>
+      <li><a href="/about/">About</a></li>
+    </ul>
+    <p class="copy">© {year} Tushar Gautam</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: 7rem;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .inner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1.5rem 2rem;
+    padding-block: 2.75rem 2.25rem;
+    align-items: center;
+  }
+  .sig {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+  .quote {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: var(--t-md);
+  }
+  .who {
+    color: var(--muted);
+    font-size: var(--t-sm);
+    margin-top: 0.15rem;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: var(--t-sm);
+  }
+  .links a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .links a:hover {
+    color: var(--green);
+  }
+  .copy {
+    grid-column: 1 / -1;
+    font-size: var(--t-xs);
+    color: var(--muted);
+  }
+  @media (max-width: 40rem) {
+    .inner {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

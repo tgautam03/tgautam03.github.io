@@ -1,0 +1,20 @@
+---
+/**
+ *   <Figure src="/blog_imgs/my-post/fig1.png" alt="…" caption="Figure 1: …" />
+ *   <Figure src="…" caption="…" wide />   wider than the text column on big screens
+ *   <Figure src="…" width={480} />        limit the image width
+ */
+interface Props {
+  src: string;
+  alt?: string;
+  caption?: string;
+  wide?: boolean;
+  width?: number;
+}
+const { src, alt, caption, wide = false, width } = Astro.props;
+---
+
+<figure class:list={['figure', { wide }]}>
+  <img src={src} alt={alt ?? caption ?? ''} loading="lazy" decoding="async" style={width ? `max-width:${width}px` : undefined} />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

@@ -1,0 +1,252 @@
+---
+/**
+ * Render a Jupyter notebook (.ipynb) inside a post, at build time. No server needed.
+ *
+ *   Put the notebook in public/notebooks/, then in an .mdx post:
+ *     <Notebook src="/notebooks/cache-misses.ipynb" />
+ *
+ * Options:
+ *   title   – heading shown above the notebook (defaults to the file name)
+ *   code    – false hides input cells and shows outputs only
+ *   cells   – "3-8" or "1,4,5" to show only some cells (1-based)
+ *   colab   – false hides the "Open in Colab" link
+ *
+ * Text, tables, images (PNG/JPEG/SVG), HTML and Markdown outputs are supported.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Code } from 'astro:components';
+import { marked } from 'marked';
+import { SITE } from '../../site.config';
+import { codeLight, codeDark } from '../../lib/code-themes.mjs';
+
+interface Props {
+  src: string;
+  title?: string;
+  code?: boolean;
+  cells?: string;
+  colab?: boolean;
+}
+const { src, title, code = true, cells, colab = true } = Astro.props;
+
+const file = path.join(process.cwd(), 'public', src.replace(/^\//, ''));
+let nb: any;
+let error: string | null = null;
+try {
+  nb = JSON.parse(fs.readFileSync(file, 'utf8'));
+} catch (e) {
+  error = `Could not read notebook at public${src}`;
+}
+
+const join = (x: string | string[] | undefined) => (Array.isArray(x) ? x.join('') : (x ?? ''));
+const stripAnsi = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, '');
+const lang: string = nb?.metadata?.language_info?.name ?? nb?.metadata?.kernelspec?.language ?? 'python';
+const kernel: string = nb?.metadata?.kernelspec?.display_name ?? lang;
+
+function pick(all: any[]): any[] {
+  if (!cells) return all;
+  const keep = new Set<number>();
+  for (const part of cells.split(',')) {
+    const [a, b] = part.split('-').map((n) => parseInt(n.trim(), 10));
+    for (let i = a; i <= (b || a); i++) keep.add(i - 1);
+  }
+  return all.filter((_, i) => keep.has(i));
+}
+
+const list: any[] = nb ? pick(nb.cells ?? []) : [];
+const fileName = src.split('/').pop() ?? src;
+const repoPath = `public${src}`;
+const colabUrl = `https://colab.research.google.com/github/${SITE.repo}/blob/${SITE.branch}/${encodeURI(repoPath)}`;
+
+type Out = { kind: 'text' | 'html' | 'img' | 'svg' | 'error'; value: string };
+function outputs(cell: any): Out[] {
+  const res: Out[] = [];
+  for (const o of cell.outputs ?? []) {
+    if (o.output_type === 'stream') res.push({ kind: 'text', value: stripAnsi(join(o.text)) });
+    else if (o.output_type === 'error')
+      res.push({ kind: 'error', value: stripAnsi((o.traceback ?? []).join('\n')) || `${o.ename}: ${o.evalue}` });
+    else if (o.data) {
+      const d = o.data;
+      if (d['image/png']) res.push({ kind: 'img', value: `data:image/png;base64,${join(d['image/png']).trim()}` });
+      else if (d['image/jpeg']) res.push({ kind: 'img', value: `data:image/jpeg;base64,${join(d['image/jpeg']).trim()}` });
+      else if (d['image/svg+xml']) res.push({ kind: 'svg', value: join(d['image/svg+xml']) });
+      else if (d['text/html']) res.push({ kind: 'html', value: join(d['text/html']) });
+      else if (d['text/markdown']) res.push({ kind: 'html', value: marked.parse(join(d['text/markdown'])) as string });
+      else if (d['text/latex']) res.push({ kind: 'text', value: join(d['text/latex']) });
+      else if (d['text/plain']) res.push({ kind: 'text', value: stripAnsi(join(d['text/plain'])) });
+    }
+  }
+  return res;
+}
+---
+
+<section class="notebook" aria-label={`Notebook: ${title ?? fileName}`}>
+  <header class="nb-head">
+    <div>
+      <p class="nb-title">{title ?? fileName}</p>
+      <p class="nb-kernel">Jupyter notebook, {kernel}</p>
+    </div>
+    <div class="nb-actions">
+      {colab && <a href={colabUrl} rel="noopener">Open in Colab</a>}
+      <a href={src} download>Download</a>
+    </div>
+  </header>
+
+  {error && <p class="nb-error">{error}</p>}
+
+  <div class="nb-cells">
+    {
+      list.map((cell) =>
+        cell.cell_type === 'markdown' ? (
+          <div class="nb-md" set:html={marked.parse(join(cell.source)) as string} />
+        ) : cell.cell_type === 'code' ? (
+          <div class="nb-code">
+            {code && join(cell.source).trim() && (
+              <div class="nb-in">
+                <span class="nb-count">[{cell.execution_count ?? ' '}]</span>
+                <Code code={join(cell.source)} lang={lang as any} themes={{ light: codeLight as any, dark: codeDark as any }} defaultColor={false} />
+              </div>
+            )}
+            {outputs(cell).map((o) => (
+              <div class={`nb-out nb-${o.kind}`}>
+                {o.kind === 'img' ? (
+                  <img src={o.value} alt="Notebook output" loading="lazy" />
+                ) : o.kind === 'html' || o.kind === 'svg' ? (
+                  <div set:html={o.value} />
+                ) : (
+                  <pre>{o.value}</pre>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null,
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .notebook {
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .nb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 1.1rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .nb-title {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .nb-kernel {
+    font-size: var(--t-xs);
+    color: var(--muted);
+  }
+  .nb-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .nb-actions a {
+    font-size: var(--t-xs);
+    font-weight: 500;
+    text-decoration: none;
+    padding: 0.4rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    background: var(--surface);
+  }
+  .nb-actions a:hover {
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .nb-cells {
+    padding: 1rem 1.1rem 1.25rem;
+    display: grid;
+    gap: 1rem;
+  }
+  .nb-md :global(h1),
+  .nb-md :global(h2),
+  .nb-md :global(h3) {
+    font-size: var(--t-md);
+    margin: 0.5rem 0 0;
+  }
+  .nb-md :global(p) {
+    font-family: var(--font-serif);
+    font-size: var(--t-base);
+    line-height: 1.65;
+    margin-top: 0.5rem;
+  }
+  .nb-in {
+    position: relative;
+  }
+  .nb-count {
+    position: absolute;
+    right: 0.6rem;
+    top: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: var(--t-xs);
+    color: var(--muted);
+    z-index: 1;
+  }
+  .nb-in :global(pre) {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.6;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-s);
+    background-color: var(--code-bg) !important;
+    border: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .nb-out {
+    margin-top: 0.5rem;
+    padding-left: 0.85rem;
+    border-left: 2px solid var(--soft);
+    overflow-x: auto;
+  }
+  .nb-out pre {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    color: var(--ink);
+  }
+  .nb-error {
+    border-left-color: var(--danger);
+  }
+  .nb-error pre {
+    color: var(--danger);
+  }
+  .nb-out img {
+    background: var(--plate);
+    border-radius: var(--radius-s);
+    padding: 0.4rem;
+  }
+  .nb-html :global(table) {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .nb-html :global(th),
+  .nb-html :global(td) {
+    border-bottom: 1px solid var(--line);
+    padding: 0.3rem 0.6rem;
+    text-align: right;
+  }
+  p.nb-error {
+    padding: 1rem;
+    color: var(--danger);
+  }
+</style>

@@ -1,0 +1,171 @@
+---
+/**
+ * Interactive Plotly chart.
+ *
+ *   From a JSON file exported with Python (fig.write_json("public/plots/gflops.json")):
+ *     <Plot src="/plots/gflops.json" caption="GFLOPS vs matrix size" />
+ *
+ *   Or inline in MDX:
+ *     <Plot data={[{ x: [1, 2, 3], y: [2, 4, 9], type: 'scatter' }]} layout={{ xaxis: { title: { text: 'n' } } }} />
+ *
+ * Colours, fonts and backgrounds follow the site theme, including the dark/light toggle.
+ * Plotly is loaded from a CDN only when the chart scrolls into view.
+ */
+interface Props {
+  src?: string;
+  data?: unknown[];
+  layout?: Record<string, unknown>;
+  config?: Record<string, unknown>;
+  height?: number;
+  caption?: string;
+  wide?: boolean;
+}
+const { src, data, layout = {}, config = {}, height = 420, caption, wide = false } = Astro.props;
+const inline = data ? JSON.stringify({ data, layout }) : undefined;
+---
+
+<figure class:list={['plot-figure', { wide }]}>
+  <plotly-figure data-src={src} data-figure={inline} data-config={JSON.stringify(config)} style={`--h:${height}px`}>
+    <div class="plot-target" role="img" aria-label={caption ?? 'Interactive chart'}></div>
+    <p class="plot-loading">Loading interactive chart…</p>
+  </plotly-figure>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .plot-figure {
+    margin-inline: 0;
+  }
+  plotly-figure {
+    display: block;
+    position: relative;
+    min-height: var(--h);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    padding: 0.5rem;
+  }
+  .plot-target {
+    width: 100%;
+    height: var(--h);
+  }
+  .plot-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  plotly-figure[data-ready] .plot-loading {
+    display: none;
+  }
+  figcaption {
+    margin-top: 0.75rem;
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+
+<script>
+  const PLOTLY_URL = 'https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3/plotly.min.js';
+  let plotlyPromise: Promise<any> | null = null;
+  function loadPlotly(): Promise<any> {
+    const w = window as any;
+    if (w.Plotly) return Promise.resolve(w.Plotly);
+    plotlyPromise ??= new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = PLOTLY_URL;
+      s.async = true;
+      s.onload = () => resolve(w.Plotly);
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+    return plotlyPromise;
+  }
+
+  function themeLayout() {
+    const css = getComputedStyle(document.documentElement);
+    const v = (n: string) => css.getPropertyValue(n).trim();
+    return {
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { family: v('--font-sans'), color: v('--ink'), size: 13 },
+      colorway: ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6'].map(v),
+      xaxis: { gridcolor: v('--line'), zerolinecolor: v('--line-strong'), linecolor: v('--line-strong') },
+      yaxis: { gridcolor: v('--line'), zerolinecolor: v('--line-strong'), linecolor: v('--line-strong') },
+      legend: { bgcolor: 'rgba(0,0,0,0)' },
+      hoverlabel: { font: { family: v('--font-sans') } },
+      margin: { t: 40, r: 20, b: 50, l: 60 },
+    };
+  }
+
+  function merge(base: any, extra: any): any {
+    const out = { ...base };
+    for (const [k, val] of Object.entries(extra ?? {})) {
+      out[k] = val && typeof val === 'object' && !Array.isArray(val) ? merge(base[k] ?? {}, val) : val;
+    }
+    return out;
+  }
+
+  class PlotlyFigure extends HTMLElement {
+    private fig: { data: unknown[]; layout: Record<string, unknown> } | null = null;
+    private target: HTMLElement | null = null;
+
+    connectedCallback() {
+      this.target = this.querySelector('.plot-target');
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            io.disconnect();
+            this.draw();
+          }
+        },
+        { rootMargin: '300px' },
+      );
+      io.observe(this);
+      window.addEventListener('themechange', () => this.restyle());
+    }
+
+    config() {
+      return { responsive: true, displaylogo: false, ...JSON.parse(this.dataset.config || '{}') };
+    }
+
+    /** Theme first; the figure's own layout wins for anything it sets, except backgrounds. */
+    layout() {
+      const own = { ...(this.fig?.layout ?? {}) } as Record<string, unknown>;
+      delete own.template;
+      return merge(merge(themeLayout(), own), {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+      });
+    }
+
+    async draw() {
+      try {
+        if (this.dataset.figure) this.fig = JSON.parse(this.dataset.figure);
+        else if (this.dataset.src) this.fig = await (await fetch(this.dataset.src)).json();
+        if (!this.fig || !this.target) return;
+        const Plotly = await loadPlotly();
+        await Plotly.newPlot(this.target, this.fig.data, this.layout(), this.config());
+        this.dataset.ready = '';
+      } catch (err) {
+        const p = this.querySelector('.plot-loading');
+        if (p) p.textContent = 'The chart could not be loaded.';
+        console.error(err);
+      }
+    }
+
+    restyle() {
+      const Plotly = (window as any).Plotly;
+      if (!Plotly || !this.target || !this.fig || this.dataset.ready === undefined) return;
+      // Re-render with the new theme so axis, grid and default trace colours all switch.
+      Plotly.react(this.target, this.fig.data, this.layout(), this.config());
+    }
+  }
+  if (!customElements.get('plotly-figure')) customElements.define('plotly-figure', PlotlyFigure);
+</script>

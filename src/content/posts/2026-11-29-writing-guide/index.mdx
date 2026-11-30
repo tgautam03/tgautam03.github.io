@@ -1,0 +1,97 @@
+---
+title: "Writing guide: everything a post can do"
+excerpt: "A private reference post showing Markdown, math, code, figures, interactive plots and notebooks."
+date: 2026-11-29T10:00:00
+tags: [meta]
+draft: true
+---
+
+This post is a **draft**: it shows up when you run `npm run dev` and is never published. Copy anything from it into a new post. Its source is `src/content/posts/2026-11-29-writing-guide/index.mdx`.
+
+## Writing a new post
+
+1. Create `src/content/posts/YYYY-MM-DD-short-name.md`. The file name becomes the URL: `/YYYY/MM/DD/short-name/`.
+2. Use `.mdx` instead of `.md` when you want the interactive components below. Everything else is the same.
+3. Add the front matter at the top (title, excerpt, date, tags) and write.
+4. Commit and push to `master`. GitHub builds and publishes the site in a minute or two.
+
+To put a post under a topic, add `series: xgemm` and `seriesOrder: 7` (the front-matter field is still called `series`). Posts without one go into *Miscellaneous*. To feature a post under “Start here” on the home page, add a `recommend:` line with one sentence saying why someone should read it.
+
+## Math
+
+Inline math uses single or double dollars: $\mathbf{C}_{ij} = \sum_k \mathbf{A}_{ik}\mathbf{B}_{kj}$. A display equation goes on its own lines:
+
+$$
+\text{GFLOPS} = \frac{2MNK}{t \cdot 10^{9}}
+$$
+
+## Code
+
+```cuda
+__global__ void sgemm_naive(int M, int N, int K, const float *A, const float *B, float *C)
+{
+    const int row = blockIdx.y * blockDim.y + threadIdx.y;
+    const int col = blockIdx.x * blockDim.x + threadIdx.x;
+    if (row < M && col < N) {
+        float acc = 0.0f;
+        for (int k = 0; k < K; ++k)
+            acc += A[row * K + k] * B[k * N + col];
+        C[row * N + col] = acc;
+    }
+}
+```
+
+## Figures
+
+Put images in `public/blog_imgs/<post-name>/` and reference them from the site root.
+
+<Figure src="/blog_imgs/2024-11-22-xGeMM_Ch2/Fig5.png" caption="Figure 1: Warps in 1D blocks. Captions are written in the caption attribute." />
+
+Plain Markdown images work too: `![alt text](/blog_imgs/post/fig.png)`.
+
+## Interactive plots
+
+Export a Plotly figure from Python with `fig.write_json("public/plots/name.json")`, then:
+
+<Plot src="/plots/fd-error.json" caption="Forward difference vs complex step: error against step size. Hover, zoom and pan." />
+
+Small plots can be written inline, without a file:
+
+<Plot
+  height={320}
+  data={[
+    { x: [256, 512, 1024, 2048, 4096], y: [1, 2.1, 3.9, 6.2, 7.4], type: 'bar', name: 'Example' },
+  ]}
+  layout={{ xaxis: { title: { text: 'matrix size' }, type: 'category' }, yaxis: { title: { text: 'value' } } }}
+  caption="Inline data (placeholder numbers)."
+/>
+
+## Notebooks
+
+Put the `.ipynb` file in `public/notebooks/`. It renders at build time with its outputs, plus links to open it in Colab or download it.
+
+<Notebook src="/notebooks/cache-misses.ipynb" title="Cache misses in Julia" />
+
+## Callouts
+
+<Callout>A plain note. Blockquotes (`> like this`) look the same.</Callout>
+
+<Callout type="tip" title="Rule of thumb">Coalesce your global memory accesses before anything else.</Callout>
+
+<Callout type="warning">Warp size can be different on future hardware.</Callout>
+
+## Embeds
+
+Anything with an iframe: YouTube, Observable, Desmos, or an HTML export from Bokeh or Plotly placed in `public/embeds/`.
+
+```mdx
+<Embed src="https://www.youtube-nocookie.com/embed/VIDEO_ID" title="My talk" />
+```
+
+## Scroll animations
+
+Add `data-reveal` to any element to fade it in as it scrolls into view:
+
+```html
+<div data-reveal>…</div>
+```

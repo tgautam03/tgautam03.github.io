@@ -1,0 +1,46 @@
+---
+/** Layout for simple Markdown pages such as src/pages/about.md */
+import '../styles/prose.css';
+import Base from './Base.astro';
+import Logo from '../components/Logo.astro';
+
+const { frontmatter } = Astro.props;
+---
+
+<Base title={frontmatter.title} description={frontmatter.description}>
+  <div class="wrap page">
+    <header class="head">
+      {frontmatter.showLogo && <Logo size={72} class="mark" />}
+      <h1>{frontmatter.heading ?? frontmatter.title}</h1>
+      {frontmatter.lede && <p class="lede">{frontmatter.lede}</p>}
+    </header>
+    <div class="prose">
+      <slot />
+    </div>
+  </div>
+</Base>
+
+<style>
+  .page {
+    max-width: calc(var(--measure) + 2 * var(--gutter));
+  }
+  .head {
+    padding-block: clamp(3rem, 8vw, 5rem) 2.5rem;
+  }
+  .head :global(.mark) {
+    margin-bottom: 1.75rem;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 7vw, 4.5rem);
+    font-stretch: 80%;
+    font-weight: 640;
+    letter-spacing: -0.035em;
+  }
+  .lede {
+    margin-top: 1.25rem;
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    line-height: 1.55;
+    color: var(--muted);
+  }
+</style>

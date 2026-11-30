@@ -1,0 +1,52 @@
+<script>
+  // Progressive enhancements for article bodies: copy buttons and language
+  // labels on code blocks, and hover anchors on headings.
+  const article = document.querySelector<HTMLElement>('[data-article]');
+  if (article) {
+    article.querySelectorAll<HTMLPreElement>('pre.astro-code').forEach((pre) => {
+      if (pre.parentElement?.classList.contains('code-block') || pre.closest('.notebook')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'code-block';
+      pre.replaceWith(wrap);
+      wrap.appendChild(pre);
+
+      const tools = document.createElement('div');
+      tools.className = 'code-tools';
+      const lang = pre.dataset.label || pre.dataset.language;
+      if (lang && lang !== 'plaintext' && lang !== 'text') {
+        const label = document.createElement('span');
+        label.className = 'code-lang';
+        label.textContent = lang;
+        tools.appendChild(label);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(pre.innerText);
+          btn.textContent = 'Copied';
+          btn.dataset.copied = '';
+          setTimeout(() => {
+            btn.textContent = 'Copy';
+            delete btn.dataset.copied;
+          }, 1600);
+        } catch {
+          btn.textContent = 'Press Ctrl+C';
+        }
+      });
+      tools.appendChild(btn);
+      wrap.appendChild(tools);
+    });
+
+    article.querySelectorAll<HTMLHeadingElement>('h2[id], h3[id]').forEach((h) => {
+      const a = document.createElement('a');
+      a.className = 'heading-anchor';
+      a.href = `#${h.id}`;
+      a.setAttribute('aria-label', `Link to “${h.textContent}”`);
+      a.textContent = '#';
+      h.prepend(a);
+    });
+  }
+</script>

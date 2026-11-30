@@ -1,0 +1,153 @@
+---
+import { render } from 'astro:content';
+import '../../styles/prose.css';
+import Base from '../../layouts/Base.astro';
+import { getPosts, getSeries, postsInSeries, postUrl, readingTime, formatDate, type Series } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const all = await getSeries();
+  return all.map((series) => ({ params: { id: series.id }, props: { series } }));
+}
+
+const { series } = Astro.props as { series: Series };
+const posts = postsInSeries(await getPosts(), series);
+const { Content } = await render(series);
+const sequence = series.data.kind === 'sequence';
+const minutes = posts.reduce((m, p) => m + readingTime(p.body), 0);
+---
+
+<Base title={series.data.title} description={series.data.tagline}>
+  <header class:list={['head', { sequence }]}>
+    <div class="wrap inner">
+      <p class="back"><a href="/topics/">All topics</a></p>
+      <h1>{series.data.title}</h1>
+      <p class="tagline">{series.data.tagline}</p>
+      <p class="meta">
+        {posts.length} {sequence ? 'parts' : 'posts'}, about {Math.round(minutes / 5) * 5} minutes of reading
+        {series.data.repo && <a href={series.data.repo}>Code on GitHub</a>}
+      </p>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="prose about-series">
+      <Content />
+    </div>
+
+    <ol class:list={['parts', { sequence }]}>
+      {
+        posts.map((p, i) => (
+          <li data-reveal style={`--reveal-delay:${Math.min(i, 6) * 60}ms`}>
+            {sequence && <span class="n">{p.data.seriesOrder === 0 ? '0' : p.data.seriesOrder}</span>}
+            <div>
+              <a href={postUrl(p)} class="t">
+                {p.data.title}
+              </a>
+              <p class="e">{p.data.excerpt}</p>
+              <p class="m">
+                <time datetime={p.data.date.toISOString()}>{formatDate(p.data.date)}</time>
+                <span>{readingTime(p.body)} min read</span>
+              </p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</Base>
+
+<style>
+  .head {
+    padding-block: clamp(3rem, 8vw, 5.5rem) clamp(2.5rem, 5vw, 3.5rem);
+    border-bottom: 1px solid var(--line);
+  }
+  .head.sequence {
+    background: linear-gradient(135deg, var(--panel-from) 0%, var(--panel-to) 100%);
+    color: var(--on-panel);
+    border-bottom: 0;
+  }
+  .back a {
+    font-size: var(--t-sm);
+    color: inherit;
+    opacity: 0.75;
+  }
+  h1 {
+    margin-top: 1.25rem;
+    font-size: clamp(2.6rem, 7vw, 5rem);
+    font-stretch: 80%;
+    font-weight: 640;
+    letter-spacing: -0.035em;
+  }
+  .tagline {
+    margin-top: 1rem;
+    max-width: 40rem;
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    line-height: 1.55;
+    opacity: 0.9;
+  }
+  .meta {
+    margin-top: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    font-size: var(--t-sm);
+    opacity: 0.8;
+  }
+  .sequence .meta a {
+    color: var(--panel-accent);
+  }
+  .about-series {
+    margin-top: 3rem;
+  }
+  .about-series:empty {
+    display: none;
+  }
+  .parts {
+    list-style: none;
+    margin: 3rem 0 0;
+    padding: 0;
+    max-width: 52rem;
+  }
+  .parts li {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding-block: 1.6rem;
+    border-top: 1px solid var(--line);
+  }
+  .parts.sequence li {
+    grid-template-columns: 4rem 1fr;
+  }
+  .n {
+    font-size: var(--t-4xl);
+    font-weight: 300;
+    font-stretch: 75%;
+    line-height: 0.9;
+    color: var(--bright);
+    font-variant-numeric: tabular-nums;
+  }
+  .t {
+    font-size: var(--t-xl);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .t:hover {
+    color: var(--green);
+  }
+  .e {
+    margin-top: 0.4rem;
+    font-family: var(--font-serif);
+    color: var(--muted);
+  }
+  .m {
+    margin-top: 0.6rem;
+    display: flex;
+    gap: 1rem;
+    font-size: var(--t-sm);
+    color: var(--muted);
+  }
+</style>

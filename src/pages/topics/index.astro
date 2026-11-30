@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import SeriesFeature from '../../components/SeriesFeature.astro';
+import SeriesCollection from '../../components/SeriesCollection.astro';
+import { getPosts, getSeries, postsInSeries } from '../../lib/posts';
+
+const posts = await getPosts();
+const seriesList = await getSeries();
+---
+
+<Base title="Topics" description="Every topic on the site, from multi-part deep dives you read in order to standalone posts.">
+  <div class="wrap">
+    <header class="head">
+      <h1>Topics</h1>
+      <p>Multi-part deep dives you read in order, and standalone posts you can read in any order.</p>
+    </header>
+    <div class="stack">
+      {
+        seriesList.map((s) => {
+          const list = postsInSeries(posts, s);
+          if (!list.length) return null;
+          return s.data.kind === 'sequence' ? (
+            <SeriesFeature series={s} posts={list} />
+          ) : (
+            <SeriesCollection series={s} posts={list} limit={50} />
+          );
+        })
+      }
+    </div>
+  </div>
+</Base>
+
+<style>
+  .head {
+    padding-block: clamp(3rem, 8vw, 5rem) 2.5rem;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 7vw, 4.5rem);
+    font-stretch: 80%;
+    letter-spacing: -0.035em;
+  }
+  .head p {
+    margin-top: 1rem;
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    color: var(--muted);
+    max-width: 38rem;
+  }
+  .stack {
+    display: grid;
+    gap: 1.5rem;
+  }
+</style>
