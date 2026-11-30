@@ -69,7 +69,7 @@ repo: https://github.com/tgautam03/…   # optional
 A longer description shown on the series page.
 ```
 
-Then set `series: <id>` on its posts. Add `art: gemm` to show the matrix illustration (C = A × B, computed tile by tile). On the topic's card (home page and `/topics/`) it sits behind the content, in the largest space that no text overlaps (on wide screens, to the right of the chapter titles; on phones the card grows a little at the bottom to make room). A small script in `SeriesFeature.astro` measures the text and places it, so it never needs fading. It runs on a loop while the card is on screen (`progress="loop"` in `GemmGrid`). In the sidebar of the topic's posts it fills as you read.
+Then set `series: <id>` on its posts. Add `art: gemm` to show the matrix illustration (C = A × B, computed tile by tile). On the topic's card (home page and `/topics/`) it runs faintly in the background, centred in the card behind the text; it loops while the card is on screen (`progress="loop"` in `GemmGrid`). In the sidebar of the topic's posts it fills as you read.
 
 Each topic's card on the home page and on `/topics/` opens that topic's page when clicked anywhere except its post links and buttons: the title link is stretched over the card. Hovering the card lifts it slightly.
 

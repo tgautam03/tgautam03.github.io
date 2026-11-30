@@ -2,9 +2,8 @@
 /**
  * A series you read in order (e.g. xGeMM): shown as a green panel with its chapters.
  * The whole panel opens the topic page: the title link is stretched over the card, and the
- * chapter links and buttons sit above it. With `art: gemm`, the animated matrix sits behind the
- * content, in the largest clear space beside the text (placed by the script at the bottom), so it can
- * run at full strength with no text drawn over it. It loops while the card is on screen.
+ * chapter links and buttons sit above it. With `art: gemm`, the animated matrix runs faintly behind
+ * the content, centred in the card, on a loop while the card is on screen.
  */
 import type { Post, Series } from '../lib/posts';
 import { postUrl, readingTime } from '../lib/posts';
@@ -45,7 +44,7 @@ const hasOverview = first?.data.seriesOrder === 0;
   </ol>
   {
     series.data.art === 'gemm' && (
-      <div class="art" aria-hidden="true" data-art>
+      <div class="bg-art" aria-hidden="true">
         <GemmGrid tone="panel" progress="loop" caption={false} />
       </div>
     )
@@ -132,22 +131,23 @@ const hasOverview = first?.data.seriesOrder === 0;
       translate: none;
     }
   }
-  /* With art: the matrix sits behind the content. The script below sizes and places it in the
-     largest space that no text overlaps (beside the chapter titles on wide cards). */
+  /* With art: the animated matrix sits faintly behind the content, centred in the card */
+  .bg-art {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: min(25rem, 80%);
+    opacity: 0.17;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
   .feature.has-art::after {
     display: none;
   }
-  .art {
-    position: absolute;
-    z-index: -1;
-    display: none;
-    pointer-events: none;
-  }
-  .art:global(.placed) {
-    display: block;
-  }
-  .feature:global(.art-room) {
-    padding-bottom: calc(clamp(1.75rem, 4vw, 3rem) + 12rem);
+  .feature.has-art:has(h3 a:hover) .bg-art {
+    opacity: 0.24;
   }
   .kicker {
     font-size: var(--t-sm);
@@ -240,99 +240,9 @@ const hasOverview = first?.data.seriesOrder === 0;
       grid-template-columns: 1fr;
       gap: 1.75rem;
     }
+    .bg-art {
+      width: min(20rem, 85%);
+      opacity: 0.14;
+    }
   }
 </style>
-
-<script>
-  // Put each card's matrix in the largest square that no text overlaps: against the right edge,
-  // centred, at the top or at the bottom. The drawing is an L of A (left) and B (top) around C,
-  // so each of the three parts is tested on its own; the empty top-left corner may sit over text.
-  const A0 = 126 / 412; // where C starts in GemmGrid's drawing (A and B fill the first 30.6%)
-  const CLEAR = 14; // px kept free around text (a hovered chapter title moves 8px right)
-  const MAX = 320;
-  const MIN = 88;
-
-  function textRects(card: HTMLElement): DOMRect[] {
-    const out: DOMRect[] = [];
-    const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-    const range = document.createRange();
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (!n.textContent?.trim() || n.parentElement?.closest('[data-art]')) continue;
-      range.selectNodeContents(n);
-      out.push(...Array.from(range.getClientRects()));
-    }
-    card.querySelectorAll('.actions a').forEach((a) => out.push(a.getBoundingClientRect()));
-    return out;
-  }
-
-  // Largest square that fits against the right edge at each height; null if under MIN.
-  function fit(card: HTMLElement) {
-    // work in the card's own pixels, in case it is mid scroll-in animation (transformed)
-    const box = card.getBoundingClientRect();
-    const W = card.offsetWidth;
-    const H = card.offsetHeight;
-    if (!W || !box.width) return null;
-    const sc = box.width / W;
-    const texts = textRects(card).map((t) => ({
-      left: (t.left - box.left) / sc,
-      right: (t.right - box.left) / sc,
-      top: (t.top - box.top) / sc,
-      bottom: (t.bottom - box.top) / sc,
-    }));
-    const inset = parseFloat(getComputedStyle(card).paddingRight) * 0.75;
-    const hits = (x: number, y: number, w: number) => {
-      const k = w * A0;
-      const parts = [
-        [x, y + k, x + k, y + w], // A
-        [x + k, y, x + w, y + k], // B
-        [x + k, y + k, x + w, y + w], // C
-      ];
-      return texts.some((t) =>
-        parts.some(([l, tp, r, b]) => t.right + CLEAR > l && t.left - CLEAR < r && t.bottom + CLEAR > tp && t.top - CLEAR < b),
-      );
-    };
-    const best = (yAt: (w: number) => number) => {
-      for (let w = Math.min(MAX, H - 2 * inset); w >= MIN; w -= 4) if (!hits(W - inset - w, yAt(w), w)) return w;
-      return 0;
-    };
-    const spots = [
-      { y: (w: number) => (H - w) / 2, w: best((w) => (H - w) / 2) },
-      { y: (w: number) => inset, w: best(() => inset) },
-      { y: (w: number) => H - inset - w, w: best((w) => H - inset - w) },
-    ];
-    // centred unless a top or bottom spot fits a much larger matrix
-    const top = Math.max(...spots.map((sp) => sp.w));
-    if (!top) return null;
-    const pick = spots[0].w >= top * 0.85 ? spots[0] : spots.find((sp) => sp.w === top)!;
-    return { x: W - inset - pick.w, y: pick.y(pick.w), w: pick.w };
-  }
-
-  function place(card: HTMLElement) {
-    const art = card.querySelector<HTMLElement>('[data-art]');
-    if (!art) return;
-    // on narrow cards the text leaves no clear space; then the card grows a little at the bottom
-    card.classList.remove('art-room');
-    let f = fit(card);
-    if (!f) {
-      card.classList.add('art-room');
-      f = fit(card);
-    }
-    if (!f) {
-      card.classList.remove('art-room');
-      art.classList.remove('placed');
-      return;
-    }
-    art.style.width = `${f.w}px`;
-    art.style.left = `${f.x}px`;
-    art.style.top = `${f.y}px`;
-    art.classList.add('placed');
-  }
-
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('.feature.has-art'));
-  if (cards.length) {
-    const all = () => cards.forEach(place);
-    const ro = new ResizeObserver(all);
-    cards.forEach((card) => ro.observe(card));
-    document.fonts?.ready.then(all);
-  }
-</script>
