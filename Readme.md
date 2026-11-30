@@ -69,17 +69,13 @@ repo: https://github.com/tgautam03/…   # optional
 A longer description shown on the series page.
 ```
 
-Then set `series: <id>` on its posts. Add `art: gemm` to show the scroll-driven matrix illustration on the topic's card on the home page and in the sidebar of its posts (it fills as you read).
+Then set `series: <id>` on its posts. Add `art: gemm` to show the matrix illustration (C = A × B, computed tile by tile). On the topic's card (home page and `/topics/`) it sits behind the content, in the largest space that no text overlaps (on wide screens, to the right of the chapter titles; on phones the card grows a little at the bottom to make room). A small script in `SeriesFeature.astro` measures the text and places it, so it never needs fading. It runs on a loop while the card is on screen (`progress="loop"` in `GemmGrid`). In the sidebar of the topic's posts it fills as you read.
 
-Each topic's card on the home page and on `/topics/` opens that topic's page when clicked anywhere except its post links and buttons: the title link is stretched over the card. Hovering the card lifts it slightly (on xGeMM, the faint tile pattern also brightens and slides by one tile).
-
-## Home page background
-
-The moving mesh behind the home page is `src/components/BackgroundMesh.astro`. Moving or tapping the pointer over empty space sends a wave through it; otherwise random ripples start on their own. It stays fully visible through the quote and Topics, then fades out as the first section marked `data-mesh-fade` (currently "Start here") scrolls up, so it never sits behind the post lists. Move that attribute to a different section to change where it fades.
+Each topic's card on the home page and on `/topics/` opens that topic's page when clicked anywhere except its post links and buttons: the title link is stretched over the card. Hovering the card lifts it slightly.
 
 ## Home page art (QED)
 
-The top of the home page is `src/components/QedArt.astro`: the Feynman quote (passed in from `src/pages/index.astro`) beside a live Feynman diagram, sitting on the page itself rather than in a card, so it reads as the top of the page and not as one of the topic cards. The background mesh runs behind all of it, the diagram included. If you ever want the mesh to fade behind the diagram, add `data-mesh-soften` to its canvas: the mesh then draws itself (waves included) at about a fifth of its strength behind that element's rectangle, coming back smoothly over about 110px outside it. The strength and fade distance are `SOFT_MIN` and `SOFT_FEATHER` in `src/components/BackgroundMesh.astro`. Empty space around the quote still sends mesh waves. It is a diagram of the electron's magnetic moment. When it first comes into view it adds loops of virtual particles one order at a time, and the readout shows how many digits of the measured value (g/2 = 1.001 159 652 180 59, measured in 2023) each order of QED gets right. After that the pointer is the photon: the photon line follows it, and bringing it closer to the vertex adds loops (drag on touch screens). The last step (5 loops plus the rest of the Standard Model) matches 12 digits of the measurement, which holds with either measured value of the fine-structure constant (rubidium gives 13, caesium 12). Every number, its source and the partial sums are in the comment at the top of the file.
+The top of the home page is `src/components/QedArt.astro`: the Feynman quote (passed in from `src/pages/index.astro`) beside a live Feynman diagram, sitting on the plain page rather than in a card, so it reads as the top of the page and not as one of the topic cards. It is a diagram of the electron's magnetic moment. When it first comes into view it adds loops of virtual particles one order at a time, and the readout shows how many digits of the measured value (g/2 = 1.001 159 652 180 59, measured in 2023) each order of QED gets right. After that the pointer is the photon: the photon line follows it, and bringing it closer to the vertex adds loops (drag on touch screens). The last step (5 loops plus the rest of the Standard Model) matches 12 digits of the measurement, which holds with either measured value of the fine-structure constant (rubidium gives 13, caesium 12). Every number, its source and the partial sums are in the comment at the top of the file.
 
 ## About page
 
@@ -109,7 +105,7 @@ src/
   content/series/       topic descriptions (shown under Topics)
   pages/about.astro     the About page layout (content lives in content/about.md and content/timeline/)
   pages/                home, series, tags, RSS feed, 404, post pages
-  components/           header, footer, background mesh, matrix art, topic panels…
+  components/           header, footer, QED art, matrix art, topic panels…
   components/mdx/       Plot, Notebook, Figure, Embed, Callout
   styles/global.css     colours, fonts and spacing (light and dark themes)
   styles/prose.css      article typography

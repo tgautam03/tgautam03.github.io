@@ -36,7 +36,7 @@ const digits = MEASURED.split('').map((ch, i) => ({ ch, i, gap: i > 2 && (i - 2)
   <div class="words">
     <slot />
   </div>
-  <canvas data-qed-canvas data-solid aria-hidden="true"></canvas>
+  <canvas data-qed-canvas aria-hidden="true"></canvas>
   <figcaption class="readout">
     <span class="visually-hidden">
       Animated Feynman diagram of an electron interacting with a photon. Loops of virtual particles are added one at a time,
@@ -59,10 +59,8 @@ const digits = MEASURED.split('').map((ch, i) => ({ ch, i, gap: i > 2 && (i - 2)
 <style>
   /*
    * The quote (slotted in) beside the diagram, the readout along the bottom.
-   * No card around it: it sits on the page, over the background mesh, so it reads as the
-   * top of the home page rather than one of the topic cards below. The background mesh runs
-   * behind all of it, and empty space around the quote still sends mesh waves. (To fade the mesh
-   * behind the diagram, add data-mesh-soften to the canvas; see BackgroundMesh.astro.)
+   * No card around it: it sits on the plain page, so it reads as the top of the home page
+   * rather than one of the topic cards below.
    */
   .qed {
     margin: 0;
@@ -72,14 +70,6 @@ const digits = MEASURED.split('').map((ch, i) => ({ ch, i, gap: i > 2 && (i - 2)
       'words art'
       'readout readout';
     column-gap: clamp(1.5rem, 4vw, 3.5rem);
-  }
-  /* a soft halo in the page colour keeps text readable when a mesh wave passes underneath */
-  .words,
-  .readout {
-    text-shadow:
-      0 0 3px var(--paper),
-      0 0 8px var(--paper),
-      0 0 14px var(--paper);
   }
   .words {
     grid-area: words;

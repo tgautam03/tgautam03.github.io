@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import BackgroundMesh from '../components/BackgroundMesh.astro';
 import QedArt from '../components/QedArt.astro';
 import SeriesFeature from '../components/SeriesFeature.astro';
 import SeriesCollection from '../components/SeriesCollection.astro';
@@ -13,7 +12,6 @@ const recommended = posts.filter((p) => p.data.recommend).slice(0, 3);
 ---
 
 <Base>
-  <BackgroundMesh />
   <section class="hero wrap">
     <QedArt>
       <blockquote class="quote">
@@ -45,7 +43,7 @@ const recommended = posts.filter((p) => p.data.recommend).slice(0, 3);
 
   {
     recommended.length > 0 && (
-      <section class="wrap block" aria-labelledby="start-h" data-mesh-fade>
+      <section class="wrap block" aria-labelledby="start-h">
         <div class="section-head">
           <h2 id="start-h">Start here</h2>
           <p>Hand-picked, if you only read a few.</p>
@@ -65,7 +63,7 @@ const recommended = posts.filter((p) => p.data.recommend).slice(0, 3);
     )
   }
 
-  <section class="wrap block" aria-labelledby="all-h" data-mesh-fade>
+  <section class="wrap block" aria-labelledby="all-h">
     <div class="section-head">
       <h2 id="all-h">All writing</h2>
       <p>{posts.length} posts, newest first</p>
@@ -75,7 +73,7 @@ const recommended = posts.filter((p) => p.data.recommend).slice(0, 3);
 </Base>
 
 <style>
-  /* The quote and the QED art sit on the page itself, over the mesh (see QedArt.astro) */
+  /* The quote and the QED art sit on the plain page, with no card around them (see QedArt.astro) */
   .hero {
     padding-block: clamp(2rem, 5vw, 3.5rem) 0;
   }

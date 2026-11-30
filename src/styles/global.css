@@ -185,7 +185,7 @@ main {
   flex: 1;
 }
 
-/* Page content sits above full-page background art (see BackgroundMesh) */
+/* Page content sits above any background art in a page */
 main,
 .site-footer {
   position: relative;

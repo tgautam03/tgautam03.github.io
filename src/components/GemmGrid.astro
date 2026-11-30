@@ -9,12 +9,13 @@
  *   progress  "view"   – fills as the figure itself travels up through the viewport
  *             "page"   – fills with how far the whole page has been scrolled
  *             "target" – fills with how far the element matching `target` has been read
+ *             "loop"   – runs on its own while on screen: fills tile by tile, holds, clears, repeats
  *   target    CSS selector used when progress = "target" (e.g. "[data-article]")
  *   n, k      matrix size in tiles (C is n×n, A is n×k, B is k×n)
  */
 interface Props {
   tone?: 'page' | 'panel';
-  progress?: 'view' | 'page' | 'target';
+  progress?: 'view' | 'page' | 'target' | 'loop';
   target?: string;
   n?: number;
   k?: number;
@@ -253,7 +254,50 @@ const titleId = `gemm-${Math.random().toString(36).slice(2, 8)}`;
     if (i.counter) i.counter.textContent = String(done);
   }
 
-  if (insts.length) {
+  // "loop" instances run on a clock while they are on screen
+  const loops = insts.filter((i) => i.mode === 'loop');
+  const scrolled = insts.filter((i) => i.mode !== 'loop');
+  if (loops.length) {
+    const STEP = 95; // ms per tile
+    const HOLD = 1800; // ms with the finished matrix
+    const CLEAR = 700; // ms empty before the next pass
+    if (reduce) loops.forEach((i) => render(i, 1));
+    else {
+      const visible = new Set<Inst>();
+      const t0 = new Map<Inst, number>();
+      let raf = 0;
+      const frame = (now: number) => {
+        raf = 0;
+        if (!visible.size || document.hidden) return;
+        for (const i of visible) {
+          const total = i.c.length;
+          if (!t0.has(i)) t0.set(i, now);
+          const t = (now - (t0.get(i) as number)) % (total * STEP + HOLD + CLEAR);
+          render(i, t < total * STEP ? t / (total * STEP) : t < total * STEP + HOLD ? 1 : 0);
+        }
+        raf = requestAnimationFrame(frame);
+      };
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            const i = loops.find((l) => l.el === e.target);
+            if (!i) continue;
+            if (e.isIntersecting) visible.add(i);
+            else visible.delete(i);
+          }
+          if (visible.size && !raf) raf = requestAnimationFrame(frame);
+        },
+        { threshold: 0.25 },
+      );
+      loops.forEach((i) => io.observe(i.el));
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && visible.size && !raf) raf = requestAnimationFrame(frame);
+      });
+    }
+  }
+
+  if (scrolled.length) {
+    const insts = scrolled;
     if (reduce) {
       insts.forEach((i) => render(i, targetProgress(i) > 0 ? 1 : 0));
     } else {
