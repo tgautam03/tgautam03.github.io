@@ -2,8 +2,8 @@
 /**
  * A series you read in order (e.g. xGeMM): shown as a green panel with its chapters.
  * The whole panel opens the topic page: the title link is stretched over the card, and the
- * chapter links and buttons sit above it. With `art: gemm`, the animated matrix runs faintly behind
- * the content, centred in the card, on a loop while the card is on screen.
+ * chapter links and buttons sit above it. With `art: gemm`, the matrix sits faintly behind the
+ * content, centred in the card, and fills in as the card scrolls up the screen.
  */
 import type { Post, Series } from '../lib/posts';
 import { postUrl, readingTime } from '../lib/posts';
@@ -45,7 +45,7 @@ const hasOverview = first?.data.seriesOrder === 0;
   {
     series.data.art === 'gemm' && (
       <div class="bg-art" aria-hidden="true">
-        <GemmGrid tone="panel" progress="loop" caption={false} />
+        <GemmGrid tone="panel" progress="view" caption={false} />
       </div>
     )
   }
