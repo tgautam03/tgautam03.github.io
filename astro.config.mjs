@@ -8,9 +8,10 @@ import { remarkDisplayMath } from './src/lib/remark-display-math.mjs';
 import { rehypeFigures } from './src/lib/rehype-figures.mjs';
 import { codeLight, codeDark } from './src/lib/code-themes.mjs';
 
-// When you switch to the custom domain, change `site` to 'https://tushargautam.com'.
+// The site's public address: used for the RSS feed, the sitemap and canonical links.
+// (tgautam03.github.io redirects here; the domain is set in the repo's Settings → Pages.)
 export default defineConfig({
-  site: 'https://tgautam03.github.io',
+  site: 'https://tushargautam.com',
   trailingSlash: 'ignore',
   devToolbar: { enabled: false },
   integrations: [mdx(), sitemap()],

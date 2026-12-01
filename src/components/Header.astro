@@ -4,7 +4,8 @@ import ThemeToggle from './ThemeToggle.astro';
 
 const path = Astro.url.pathname;
 const links = [
-  { href: '/', label: 'Writing', active: path === '/' || /^\/\d{4}\//.test(path) || path.startsWith('/tags/') },
+  { href: '/', label: 'Home', active: path === '/' },
+  { href: '/writing/', label: 'Writing', active: path.startsWith('/writing') || /^\/\d{4}\//.test(path) || path.startsWith('/tags/') },
   { href: '/topics/', label: 'Topics', active: path.startsWith('/topics') },
   { href: '/about/', label: 'About', active: path.startsWith('/about') },
 ];
@@ -28,11 +29,6 @@ const links = [
           ))
         }
       </ul>
-      <a class="icon-link" href="/feed.xml" aria-label="RSS feed">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1.2" fill="currentColor"></circle>
-        </svg>
-      </a>
       <ThemeToggle />
     </nav>
   </div>
@@ -105,18 +101,6 @@ const links = [
     color: var(--green);
     background: var(--soft);
   }
-  .icon-link {
-    display: grid;
-    place-items: center;
-    width: 2.4rem;
-    height: 2.4rem;
-    border-radius: 999px;
-    color: var(--muted);
-  }
-  .icon-link:hover {
-    color: var(--green);
-    background: var(--surface-2);
-  }
   @media (max-width: 34rem) {
     .brand span {
       display: none;
@@ -124,8 +108,21 @@ const links = [
     ul a {
       padding-inline: 0.6rem;
     }
-    .icon-link {
-      display: none;
+  }
+  /* the smallest phones: four links and the theme toggle still fit on one line */
+  @media (max-width: 24rem) {
+    .bar {
+      gap: 0.5rem;
+    }
+    nav {
+      gap: 0.15rem;
+    }
+    ul {
+      gap: 0;
+      margin-right: 0.15rem;
+    }
+    ul a {
+      padding-inline: 0.4rem;
     }
   }
 </style>

@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import { getPosts, getSeries } from '../lib/posts';
+
+const posts = await getPosts();
+const seriesList = await getSeries();
+---
+
+<Base title="Writing" description="Every post on the site, newest first.">
+  <div class="wrap">
+    <header class="head">
+      <h1>Writing</h1>
+      <p>Every post, newest first. {posts.length} so far.</p>
+    </header>
+    <PostList posts={posts} seriesList={seriesList} />
+  </div>
+</Base>
+
+<style>
+  .head {
+    padding-block: clamp(3rem, 8vw, 5rem) 2.5rem;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 7vw, 4.5rem);
+    font-stretch: 80%;
+    letter-spacing: -0.035em;
+  }
+  .head p {
+    margin-top: 1rem;
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    color: var(--muted);
+    max-width: 38rem;
+  }
+</style>

@@ -37,7 +37,7 @@ Needs Node 22.23.4 or newer (Astro’s minimum).
 3. Images go in `public/blog_imgs/<post-name>/` and are referenced as `/blog_imgs/<post-name>/fig1.png`.
 4. Commit and push to `master`. The site rebuilds and goes live in a minute or two (watch the **Actions** tab).
 
-The draft post `src/content/posts/2026-11-29-writing-guide/index.mdx` shows every feature with copy-pasteable examples. Run `npm run dev` and open it from the home page.
+The draft post `src/content/posts/2026-11-29-writing-guide/index.mdx` shows every feature with copy-pasteable examples. Run `npm run dev` and open it from the Writing page (drafts show only in development).
 
 ## What a post can contain
 
@@ -73,9 +73,11 @@ Then set `series: <id>` on its posts. Add `art: gemm` to show the matrix illustr
 
 Each topic's card on the home page and on `/topics/` opens that topic's page when clicked anywhere except its post links and buttons: the title link is stretched over the card. Hovering the card lifts it slightly.
 
-## Home page art (QED)
+## Home page top (quote and mesh)
 
-The top of the home page is `src/components/QedArt.astro`: the Feynman quote (passed in from `src/pages/index.astro`) beside a live Feynman diagram, sitting on the plain page rather than in a card, so it reads as the top of the page and not as one of the topic cards. It is a diagram of the electron's magnetic moment. When it first comes into view it adds loops of virtual particles one order at a time, and the readout shows how many digits of the measured value (g/2 = 1.001 159 652 180 59, measured in 2023) each order of QED gets right. After that the pointer is the photon: the photon line follows it, and bringing it closer to the vertex adds loops (drag on touch screens). The last step (5 loops plus the rest of the Standard Model) matches 12 digits of the measurement, which holds with either measured value of the fine-structure constant (rubidium gives 13, caesium 12). Every number, its source and the partial sums are in the comment at the top of the file.
+The home page opens with the Feynman quote, "What I cannot create, I do not understand.", across the full content width (in `src/pages/index.astro`). Each line is sized to the width: the font size is the content width divided by 8.45 (the width of "What I cannot create," in em, measured in this typeface), and the second line's letter spacing is opened a touch so both lines end at the same edge. If you change the quote or the typeface, measure the longer line again and update both numbers. At the top of the page only the quote shows, a little above the middle of the screen (a small script in `index.astro` sets the hero's top padding to centre it); the sections after it sit close below but stay hidden until you scroll, then fade in over the first ~18% of a screen. Scrolling back to the top hides them again.
+
+Behind it is `src/components/BackgroundMesh.astro`, an interactive mesh that fills the screen: moving the pointer anywhere in the hero (quote included) sends a wave from node to node along the edges, the mesh is split into subdomains (dashed edges) with a small square flashing where a wave crosses one, and a gentle wave starts on its own every couple of seconds when nobody is pointing. It is at full strength at the top of the page and fades out as you scroll, gone once the Topics section (marked `data-mesh-fade`) is about a third of the way up the screen; on the way it splits into 4, 8 and 16 subdomains. Once faded it stops drawing. Mark any area with `data-mesh-live` to let the pointer start waves over its text too.
 
 ## About page
 
@@ -104,8 +106,8 @@ src/
   content/posts/        blog posts (Markdown / MDX)
   content/series/       topic descriptions (shown under Topics)
   pages/about.astro     the About page layout (content lives in content/about.md and content/timeline/)
-  pages/                home, series, tags, RSS feed, 404, post pages
-  components/           header, footer, QED art, matrix art, topic panels…
+  pages/                home, writing (all posts), topics, tags, RSS feed, 404, post pages
+  components/           header, footer, background mesh, matrix art, topic panels…
   components/mdx/       Plot, Notebook, Figure, Embed, Callout
   styles/global.css     colours, fonts and spacing (light and dark themes)
   styles/prose.css      article typography
@@ -158,6 +160,10 @@ The mark is a wavefront spreading through a triangular lattice from one corner n
 
 The favicons are the small version of the same mark: `public/favicon.svg` (switches colours with the browser's dark mode), `public/favicon.ico` (16, 32 and 48px, for browsers without SVG favicons) and `public/apple-touch-icon.png` (180px, light mark on a green tile, for phone home screens).
 
-## Custom domain (later)
+## Custom domain
 
-When switching to `tushargautam.com`: add `public/CNAME` containing `tushargautam.com`, change `site` in `astro.config.mjs`, set the domain in the repo's Pages settings, and point the DNS records at GitHub Pages.
+The site is served at https://tushargautam.com. The domain is set in the repo's Settings → Pages (with "Enforce HTTPS" on), the DNS records live at Namecheap (four A records for `@` pointing at GitHub Pages, and a CNAME for `www` pointing at `tgautam03.github.io`), and `site` in `astro.config.mjs` is `https://tushargautam.com`, which the RSS feed, the sitemap and canonical links use. The old address, tgautam03.github.io, redirects to it.
+
+## RSS feed
+
+The feed is at `/feed.xml` (the same address the old Jekyll site used, so existing subscribers keep working), built by `src/pages/feed.xml.ts`. Every published post goes in automatically, newest first, with its title, date, link, tags and the `excerpt` from its front matter as the summary; drafts are left out. Feed readers find it on their own from a link in every page's head, and the footer links to it.
